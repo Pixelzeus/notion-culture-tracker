@@ -30,17 +30,14 @@ jobs:
       - name: Run unit tests
         run: npm test
 
+      - name: Build Chrome, Firefox & Safari packages
+        run: npm run build
+
       - name: Run E2E & adversarial test suites
         run: |
           npm run test:e2e
           node test/adversarial-runtime.test.js
           node test/adversarial-gate2-probe.test.js
-
-      - name: Build Chrome, Firefox & Safari packages
-        run: npm run build
-
-      - name: Run adversarial build verification
-        run: |
           node test/adversarial-challenger2-m5.test.js
           node test/challenger-gen3-adversarial.test.js
 
