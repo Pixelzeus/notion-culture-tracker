@@ -7,18 +7,33 @@ function isValidHttpUrl(str) {
   return str.startsWith('http://') || str.startsWith('https://');
 }
 
+const VALID_NOTION_COLORS = new Set([
+  'default', 'gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red',
+  'gray_background', 'brown_background', 'orange_background', 'yellow_background',
+  'green_background', 'blue_background', 'purple_background', 'pink_background', 'red_background'
+]);
+
+function sanitizeNotionColor(color) {
+  return VALID_NOTION_COLORS.has(color) ? color : 'default';
+}
+
+function truncateNotionText(text) {
+  return String(text ?? '').slice(0, 1900);
+}
+
 /**
  * Utilitaires pour construire des blocs Notion propres
  */
 export const NotionBlocks = {
   heading: (level = 2, text = '', color = 'default', bold = false) => {
-    const type = `heading_${level}`;
+    const safeLevel = [1, 2, 3].includes(Number(level)) ? Number(level) : 2;
+    const type = `heading_${safeLevel}`;
     return {
       object: 'block',
       type,
       [type]: {
-        rich_text: [{ type: 'text', text: { content: text }, annotations: { bold } }],
-        color
+        rich_text: [{ type: 'text', text: { content: truncateNotionText(text) }, annotations: { bold } }],
+        color: sanitizeNotionColor(color)
       }
     };
   },
@@ -27,7 +42,7 @@ export const NotionBlocks = {
     object: 'block',
     type: 'paragraph',
     paragraph: {
-      rich_text: [{ type: 'text', text: { content: String(text).slice(0, 1900) } }]
+      rich_text: [{ type: 'text', text: { content: truncateNotionText(text) } }]
     }
   }),
 
@@ -47,9 +62,9 @@ export const NotionBlocks = {
     object: 'block',
     type: 'callout',
     callout: {
-      rich_text: [{ type: 'text', text: { content: text } }],
-      icon: { type: 'emoji', emoji },
-      color
+      rich_text: [{ type: 'text', text: { content: truncateNotionText(text) } }],
+      icon: { type: 'emoji', emoji: String(emoji || '📌').trim() || '📌' },
+      color: sanitizeNotionColor(color)
     }
   }),
 
@@ -59,8 +74,8 @@ export const NotionBlocks = {
       object: 'block',
       type: 'toggle',
       toggle: {
-        rich_text: [{ type: 'text', text: { content: title } }],
-        color
+        rich_text: [{ type: 'text', text: { content: truncateNotionText(title) } }],
+        color: sanitizeNotionColor(color)
       }
     };
     if (validChildren.length > 0) {
@@ -79,7 +94,7 @@ export const NotionBlocks = {
     object: 'block',
     type: 'bulleted_list_item',
     bulleted_list_item: {
-      rich_text: [{ type: 'text', text: { content: text } }]
+      rich_text: [{ type: 'text', text: { content: truncateNotionText(text) } }]
     }
   }),
 

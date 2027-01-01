@@ -1601,12 +1601,13 @@ body {
 }
 
 .notion-block-gutter {
-  width: 44px;
+  min-width: 90px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 3px;
+  flex-wrap: nowrap;
+  gap: 2px;
   opacity: 0;
   transition: opacity 0.12s ease;
   user-select: none;
@@ -1618,25 +1619,41 @@ body {
   opacity: 1;
 }
 
+@media (hover: none), (pointer: coarse) {
+  .notion-block-gutter {
+    opacity: 1;
+  }
+}
+
 .notion-gutter-btn {
-  width: 20px;
-  height: 20px;
+  width: 21px;
+  height: 21px;
   border: none;
   background: transparent;
   border-radius: 3px;
-  color: #777777;
+  color: #888888;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
   padding: 0;
   transition: all 0.12s ease;
 }
 
-.notion-gutter-btn:hover {
+.notion-gutter-btn:hover:not(:disabled) {
   background-color: rgba(255, 255, 255, 0.1);
   color: #ffffff;
+}
+
+.notion-gutter-btn.btn-delete:hover:not(:disabled) {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+.notion-gutter-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
 }
 
 .notion-drag-handle {
@@ -2092,7 +2109,7 @@ body {
 
 /* Real Data Preview Surface Banner */
 .notion-preview-surface {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 12px;
 }
@@ -2333,6 +2350,27 @@ body {
 
   .detected-dbs-grid {
     grid-template-columns: 1fr;
+  }
+
+  .notion-block-row {
+    flex-direction: column;
+    padding: 8px 10px;
+  }
+
+  .notion-block-gutter {
+    width: 100%;
+    min-width: 0;
+    justify-content: flex-end;
+    opacity: 1;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+
+  .notion-gutter-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
   }
 }
 

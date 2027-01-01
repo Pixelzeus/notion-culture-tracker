@@ -955,7 +955,7 @@ export function registerTier5Tests() {
     assert(hasOptionsJs, 'Runtime files must include options/options.js');
   });
 
-  suite.it('R5-T5-11: Chrome package dist/culture-tracker-v1.5.0-chrome.zip contains options/ files', () => {
+  suite.it('R5-T5-11: Chrome package dist/culture-tracker-v1.6.1-chrome.zip contains options/ files', () => {
     const version = getProjectVersion();
     const zipPath = path.join(DIST_DIR, `culture-tracker-v${version}-chrome.zip`);
     assert(fs.existsSync(zipPath), `Chrome zip package must exist at ${zipPath}`);
@@ -1000,7 +1000,7 @@ export function registerTier5Tests() {
     }
   });
 
-  suite.it('R5-T5-13: Safari package dist/culture-tracker-v1.5.0-safari.zip contains options/ files', () => {
+  suite.it('R5-T5-13: Safari package dist/culture-tracker-v1.6.1-safari.zip contains options/ files', () => {
     const version = getProjectVersion();
     const zipPath = path.join(DIST_DIR, `culture-tracker-v${version}-safari.zip`);
     assert(fs.existsSync(zipPath), `Safari zip package must exist at ${zipPath}`);

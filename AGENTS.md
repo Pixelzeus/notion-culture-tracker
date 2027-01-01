@@ -6,11 +6,12 @@ Ce document est spécialement rédigé pour les agents d'intelligence artificiel
 
 ## 🧭 Vue d'ensemble du Projet
 
-**Culture Tracker** est une extension pour Mozilla Firefox (Manifest V3) qui importe des **Films & Séries** (TMDb) et des **Jeux Vidéo** (TheGamesDB & Steam) directement dans Notion.
+**Culture Tracker** est une extension web multi-navigateurs (**Google Chrome**, **Mozilla Firefox / Zen Browser** et **Apple Safari** en Manifest V3) qui importe des **Films & Séries** (TMDb) et des **Jeux Vidéo** (TheGamesDB & Steam) directement dans Notion.
 
-Elle dispose d'une **double interface** :
-1. **Popup classique** dans la barre d'outils Firefox (`popup/popup.html`).
+Elle dispose d'une **triple interface** :
+1. **Popup classique** dans la barre d'outils du navigateur (`popup/popup.html`).
 2. **Panneau latéral rétractable in-page** intégré dans l'UI de Notion (`content/notion-inject.js`), affiché via une pilule flottante `🍿 Culture Tracker` ou le raccourci `Alt + C`.
+3. **Page de configuration visuelle & constructeur de templates** (`options/options.html`) permettant d'auto-détecter les bases Notion, mapper les colonnes et éditer les templates de page façon Notion.
 
 ---
 
@@ -22,22 +23,31 @@ Elle dispose d'une **double interface** :
 ├── content/
 │   ├── notion-inject.js        <-- Content script (Shadow DOM, tiroir latéral droit 460px)
 │   └── notion-inject.css       <-- Styles du bouton flottant et du tiroir latéral
+├── options/
+│   ├── options.html            <-- Page de configuration avancée & canvas de templates Notion
+│   ├── options.css             <-- Styles sombres & système de design façon Notion
+│   └── options.js              <-- Contrôleur (auto-détection, mapping, builder WYSIWYG, diagnostics)
 ├── popup/
 │   ├── popup.html              <-- Vue principale (recherche, détails, paramètres)
 │   ├── popup.css               <-- Styles sombres et responsive (mode standalone et embedded)
 │   └── popup.js                <-- Contrôleur UI, gestion des onglets et événements
+├── scripts/
+│   ├── build.js                <-- Pipeline de packaging multi-navigateurs (Chrome, Firefox, Safari)
+│   └── publish-release.js      <-- Publication automatisée des releases GitHub
 ├── services/
-│   ├── config.js               <-- Stockage local (browser.storage.local) et tables de lookup
+│   ├── browser-adapter.js      <-- Adaptateur Promise unifié (browser.* vs chrome.*)
+│   ├── config.js               <-- Stockage local (storage.local) et tables de lookup
 │   ├── notion-adapter.js       <-- ⚡ Adaptateur universel de types (relation, select, etc.)
+│   ├── schema.default.js       <-- Schéma par défaut ES module et validation (validateSchema)
 │   ├── template-engine.js      <-- 📄 Moteur de blocs de page Notion déclaratif
-│   ├── schema-discovery.js     <-- 🔍 Introspection d'une base Notion (GET /v1/databases/:id)
+│   ├── schema-discovery.js     <-- 🔍 Auto-détection, nettoyage d'URL & diagnostic dry-run Notion
 │   ├── notion.js               <-- Client API Notion (création de pages, vérification)
 │   ├── tmdb.js                 <-- Client API The Movie Database (v3)
 │   ├── thegamesdb.js           <-- Client API TheGamesDB
 │   ├── steam.js                <-- Client API Steam Storefront
 │   └── fetch-proxy.js          <-- Relais fetch sécurisé via le background script (anti-CORS & anti-CSP)
-├── background.js               <-- Service worker Firefox (headers CORS et relais PROXY_FETCH)
-└── manifest.json               <-- Déclaration Firefox MV3
+├── background.js               <-- Service worker / event script (CORS scopé Firefox & PROXY_FETCH)
+└── manifest.json               <-- Manifeste de base MV3 (adapté par scripts/build.js)
 ```
 
 ---

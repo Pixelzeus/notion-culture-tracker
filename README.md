@@ -1,9 +1,9 @@
 # 🍿 Culture Tracker — Extension Multi-Navigateurs pour Notion
 
-[![Version](https://img.shields.io/badge/version-1.6.0-blue.svg)](https://github.com/Pixelzeus/notion-culture-tracker/releases/tag/v1.6.0)
-[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3%20Ready-green.svg?logo=googlechrome)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-chrome.zip)
-[![Firefox MV3](https://img.shields.io/badge/Firefox-MV3%20Ready-orange.svg?logo=firefoxbrowser)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-firefox.xpi)
-[![Safari MV3](https://img.shields.io/badge/Safari-MV3%20Ready-blue.svg?logo=safari)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-safari.zip)
+[![Version](https://img.shields.io/badge/version-1.6.1-blue.svg)](https://github.com/Pixelzeus/notion-culture-tracker/releases/tag/v1.6.1)
+[![Chrome MV3](https://img.shields.io/badge/Chrome-MV3%20Ready-green.svg?logo=googlechrome)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-chrome.zip)
+[![Firefox MV3](https://img.shields.io/badge/Firefox-MV3%20Ready-orange.svg?logo=firefoxbrowser)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.xpi)
+[![Safari MV3](https://img.shields.io/badge/Safari-MV3%20Ready-blue.svg?logo=safari)](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-safari.zip)
 [![Notion API](https://img.shields.io/badge/Notion-API%20v1-black.svg?logo=notion)](https://developers.notion.com/)
 [![License](https://img.shields.io/badge/license-MIT-yellow.svg)](./LICENSE)
 
@@ -15,16 +15,16 @@ L'extension fonctionne aussi bien en **popup classique** qu'en **panneau latéra
 
 ---
 
-## 📦 Téléchargements Directs (GitHub Releases v1.6.0)
+## 📦 Téléchargements Directs (GitHub Releases v1.6.1)
 
-Téléchargez le paquet correspondant à votre navigateur depuis la [Release GitHub v1.6.0](https://github.com/Pixelzeus/notion-culture-tracker/releases/tag/v1.6.0) :
+Téléchargez le paquet correspondant à votre navigateur depuis la [Release GitHub v1.6.1](https://github.com/Pixelzeus/notion-culture-tracker/releases/tag/v1.6.1) :
 
 | Navigateur / Plateforme | Type d'archive | Lien de Téléchargement Direct |
 |---|---|---|
-| 🌐 **Google Chrome & Chromium** (Edge, Brave, Opera, Vivaldi) | Archive ZIP (Manifest V3 avec Service Worker) | [📥 `culture-tracker-v1.6.0-chrome.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-chrome.zip) |
-| 🦊 **Mozilla Firefox & Zen Browser** | Fichier XPI (Installation d'Add-on) | [📥 `culture-tracker-v1.6.0-firefox.xpi`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-firefox.xpi) |
-| 🦊 **Mozilla Firefox & Zen Browser** | Archive ZIP (Manifest V3 avec Event Script) | [📥 `culture-tracker-v1.6.0-firefox.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-firefox.zip) |
-| 🧭 **Apple Safari** (macOS, iPadOS & iOS) | Archive ZIP WebExtension standard | [📥 `culture-tracker-v1.6.0-safari.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-safari.zip) |
+| 🌐 **Google Chrome & Chromium** (Edge, Brave, Opera, Vivaldi) | Archive ZIP (Manifest V3 avec Service Worker) | [📥 `culture-tracker-v1.6.1-chrome.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-chrome.zip) |
+| 🦊 **Mozilla Firefox & Zen Browser** | Fichier XPI (Installation d'Add-on) | [📥 `culture-tracker-v1.6.1-firefox.xpi`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.xpi) |
+| 🦊 **Mozilla Firefox & Zen Browser** | Archive ZIP (Manifest V3 avec Event Script) | [📥 `culture-tracker-v1.6.1-firefox.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.zip) |
+| 🧭 **Apple Safari** (macOS, iPadOS & iOS) | Archive ZIP WebExtension standard | [📥 `culture-tracker-v1.6.1-safari.zip`](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-safari.zip) |
 
 ---
 
@@ -54,7 +54,7 @@ Téléchargez le paquet correspondant à votre navigateur depuis la [Release Git
 
 ### 2. Installation sur Google Chrome & Navigateurs Chromium
 
-1. Téléchargez l'archive [**`culture-tracker-v1.6.0-chrome.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-chrome.zip).
+1. Téléchargez l'archive [**`culture-tracker-v1.6.1-chrome.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-chrome.zip).
 2. Décompressez l'archive ZIP dans un dossier dédié sur votre disque (par exemple `Documents/CultureTracker-Chrome`).
 3. Ouvrez Chrome et accédez à la page des extensions via la barre d'adresse :
    ```text
@@ -72,7 +72,7 @@ Téléchargez le paquet correspondant à votre navigateur depuis la [Release Git
 ### 3. Installation sur Mozilla Firefox & Zen Browser
 
 #### Option A : Fichier XPI ou ZIP via `about:debugging` (Recommandé)
-1. Téléchargez le fichier [**`culture-tracker-v1.6.0-firefox.xpi`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-firefox.xpi) ou [**`culture-tracker-v1.6.0-firefox.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-firefox.zip).
+1. Téléchargez le fichier [**`culture-tracker-v1.6.1-firefox.xpi`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.xpi) ou [**`culture-tracker-v1.6.1-firefox.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.zip).
 2. Ouvrez Firefox ou Zen Browser et entrez l'adresse suivante :
    ```text
    about:debugging#/runtime/this-firefox
@@ -91,14 +91,14 @@ Téléchargez le paquet correspondant à votre navigateur depuis la [Release Git
    xpinstall.signatures.required
    ```
 3. Double-cliquez dessus pour passer sa valeur à **`false`**.
-4. Glissez-déposez ensuite le fichier `culture-tracker-v1.6.0-firefox.xpi` directement dans la fenêtre du navigateur pour l'installer de manière permanente.
+4. Glissez-déposez ensuite le fichier `culture-tracker-v1.6.1-firefox.xpi` directement dans la fenêtre du navigateur pour l'installer de manière permanente.
 
 ---
 
 ### 4. Installation sur Apple Safari (macOS & iPadOS)
 
 #### Option A : Mode Développeur Safari (Direct, sans Xcode)
-1. Téléchargez et décompressez l'archive [**`culture-tracker-v1.6.0-safari.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.0/culture-tracker-v1.6.0-safari.zip).
+1. Téléchargez et décompressez l'archive [**`culture-tracker-v1.6.1-safari.zip`**](https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-safari.zip).
 2. Ouvrez **Safari** sur votre Mac.
 3. Dans la barre de menus, allez dans **Safari** > **Réglages** (ou *Préférences*), onglet **Avancé**.
 4. Cochez l'option **« Afficher les fonctionnalités pour les développeurs web »** (ou *Afficher le menu Développement*).
@@ -108,10 +108,10 @@ Téléchargez le paquet correspondant à votre navigateur depuis la [Release Git
 
 #### Option B : Conversion en Application Native macOS / iOS via Xcode
 Si vous souhaitez compiler l'extension sous la forme d'une application macOS/iOS autonome signée avec votre compte Apple Developer :
-1. Décompressez `culture-tracker-v1.6.0-safari.zip`.
+1. Décompressez `culture-tracker-v1.6.1-safari.zip`.
 2. Ouvrez un terminal et exécutez l'utilitaire Apple Xcode :
    ```bash
-   xcrun safari-web-extension-converter path/to/culture-tracker-v1.6.0-safari --app-name "Culture Tracker"
+   xcrun safari-web-extension-converter path/to/culture-tracker-v1.6.1-safari --app-name "Culture Tracker"
    ```
 3. Xcode ouvre automatiquement le projet généré.
 4. Sélectionnez votre cible (Mac ou iPad/iPhone), choisissez votre équipe de signature et cliquez sur **Run (⌘ + R)**.
@@ -213,7 +213,7 @@ npm.cmd run test:syntax
 # Lancer la suite de tests unitaires
 npm.cmd test
 
-# Lancer la suite complète de tests End-to-End (154 tests, Tiers 1 à 4)
+# Lancer la suite complète de tests End-to-End (220 tests, Tiers 1 à 5)
 npm.cmd run test:e2e
 
 # Compiler les packages pour tous les navigateurs (Chrome, Firefox, Safari)

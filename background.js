@@ -3,12 +3,57 @@
 
 const api = typeof browser !== 'undefined' ? browser : (typeof chrome !== 'undefined' ? chrome : null);
 
+// Allowed external API hosts for proxied requests
+const ALLOWED_PROXY_HOSTS = new Set([
+  'api.themoviedb.org',
+  'api.notion.com',
+  'image.tmdb.org',
+  'api.thegamesdb.net',
+  'cdn.thegamesdb.net',
+  'store.steampowered.com',
+  'cdn.akamai.steamstatic.com',
+  'shared.fastly.steamstatic.com'
+]);
+
+function isExtensionOriginRequest(details) {
+  if (!details) return false;
+  // Background requests have tabId === -1; extension pages share the extension originUrl
+  if (details.tabId === -1) return true;
+  if (typeof api?.runtime?.getURL === 'function' && typeof details.originUrl === 'string') {
+    try {
+      const extOrigin = new URL(api.runtime.getURL('')).origin;
+      return details.originUrl.startsWith(extOrigin);
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+function isAllowedProxyUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' && ALLOWED_PROXY_HOSTS.has(parsed.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 // 1. Injection dynamique des en-têtes Access-Control-* (supporté dans Firefox avec webRequestBlocking)
+// Scopé strictement aux requêtes provenant de l'extension pour ne pas affaiblir CORS sur les autres onglets
 if (api?.webRequest?.onHeadersReceived) {
   try {
     api.webRequest.onHeadersReceived.addListener(
       (details) => {
-        const responseHeaders = details?.responseHeaders || [];
+        const responseHeaders = Array.isArray(details?.responseHeaders)
+          ? details.responseHeaders.filter(h => h && typeof h === 'object')
+          : [];
+
+        if (!isExtensionOriginRequest(details)) {
+          return { responseHeaders };
+        }
+
         const lowerNames = responseHeaders.map(h => (h?.name || '').toLowerCase());
 
         if (!lowerNames.includes('access-control-allow-origin')) {
@@ -17,7 +62,7 @@ if (api?.webRequest?.onHeadersReceived) {
         if (!lowerNames.includes('access-control-allow-headers')) {
           responseHeaders.push({
             name: 'Access-Control-Allow-Headers',
-            value: 'Authorization, Notion-Version, Content-Type, Accept, Origin, X-Requested-With, *'
+            value: 'Authorization, Notion-Version, Content-Type, Accept, Origin, X-Requested-With'
           });
         }
         if (!lowerNames.includes('access-control-allow-methods')) {
@@ -52,6 +97,25 @@ if (api?.webRequest?.onHeadersReceived) {
 if (api?.runtime?.onMessage) {
   api.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'PROXY_FETCH') {
+      // Vérification de l'émetteur si disponible dans l'environnement d'exécution
+      if (sender?.id && api.runtime?.id && sender.id !== api.runtime.id) {
+        Promise.resolve().then(() => sendResponse({
+          success: false,
+          ok: false,
+          error: 'Émetteur non autorisé pour PROXY_FETCH.'
+        }));
+        return true;
+      }
+
+      if (!isAllowedProxyUrl(message.url)) {
+        Promise.resolve().then(() => sendResponse({
+          success: false,
+          ok: false,
+          error: 'URL manquante ou non autorisée pour PROXY_FETCH.'
+        }));
+        return true;
+      }
+
       fetch(message.url, message.options || {})
         .then(async (res) => {
           const text = await res.text();

@@ -45,15 +45,16 @@ async function runProbes() {
   const headerCases = [
     { name: 'null details', input: null, expectedLength: 0 },
     { name: 'undefined details', input: undefined, expectedLength: 0 },
-    { name: 'empty details object {}', input: {}, expectedLength: 0 },
+    { name: 'empty details object {} (non-extension origin untouched)', input: {}, expectedLength: 0 },
     { name: 'null responseHeaders', input: { responseHeaders: null }, expectedLength: 0 },
     { name: 'undefined responseHeaders', input: { responseHeaders: undefined }, expectedLength: 0 },
-    { name: 'empty array []', input: { responseHeaders: [] }, expectedLength: 1, expectAcao: true },
-    { name: 'array with null and undefined headers', input: { responseHeaders: [null, undefined, {}] }, expectedLength: 4, expectAcao: true },
-    { name: 'existing lowercase acao', input: { responseHeaders: [{ name: 'access-control-allow-origin', value: '*' }] }, expectedLength: 1, expectAcao: true },
-    { name: 'existing uppercase acao', input: { responseHeaders: [{ name: 'ACCESS-CONTROL-ALLOW-ORIGIN', value: 'https://foo.com' }] }, expectedLength: 1, expectAcao: true },
-    { name: 'existing mixed case acao with other headers', input: { responseHeaders: [{ name: 'Content-Type', value: 'text/html' }, { name: 'Access-Control-Allow-Origin', value: '*' }] }, expectedLength: 2, expectAcao: true },
-    { name: 'header with missing name property', input: { responseHeaders: [{ value: 'no-name' }] }, expectedLength: 2, expectAcao: true }
+    { name: 'extension request with empty array [] injects 4 CORS headers', input: { tabId: -1, responseHeaders: [] }, expectedLength: 4, expectAcao: true },
+    { name: 'extension request filters null/undefined headers', input: { tabId: -1, responseHeaders: [null, undefined, {}] }, expectedLength: 5, expectAcao: true },
+    { name: 'existing lowercase acao preserved without duplicate', input: { tabId: -1, responseHeaders: [{ name: 'access-control-allow-origin', value: '*' }] }, expectedLength: 4, expectAcao: true },
+    { name: 'existing uppercase acao preserved without duplicate', input: { tabId: -1, responseHeaders: [{ name: 'ACCESS-CONTROL-ALLOW-ORIGIN', value: 'https://foo.com' }] }, expectedLength: 4, expectAcao: true },
+    { name: 'existing mixed case acao with other headers', input: { tabId: -1, responseHeaders: [{ name: 'Content-Type', value: 'text/html' }, { name: 'Access-Control-Allow-Origin', value: '*' }] }, expectedLength: 5, expectAcao: true },
+    { name: 'header with missing name property', input: { tabId: -1, responseHeaders: [{ value: 'no-name' }] }, expectedLength: 5, expectAcao: true },
+    { name: 'non-extension tab request leaves headers untouched', input: { tabId: 42, originUrl: 'https://evil.example/', responseHeaders: [{ name: 'Content-Type', value: 'application/json' }] }, expectedLength: 1 }
   ];
 
   for (const tc of headerCases) {
@@ -105,7 +106,7 @@ async function runProbes() {
   const proxyScenarios = [
     {
       name: 'Standard JSON 200 response',
-      msg: { type: 'PROXY_FETCH', url: 'https://api.test/data' },
+      msg: { type: 'PROXY_FETCH', url: 'https://api.notion.com/v1/data' },
       mock: async () => ({
         ok: true,
         status: 200,
@@ -116,7 +117,7 @@ async function runProbes() {
     },
     {
       name: '204 No Content with empty body and null options',
-      msg: { type: 'PROXY_FETCH', url: 'https://api.test/empty', options: null },
+      msg: { type: 'PROXY_FETCH', url: 'https://api.themoviedb.org/3/empty', options: null },
       mock: async () => ({
         ok: true,
         status: 204,
@@ -127,7 +128,7 @@ async function runProbes() {
     },
     {
       name: '500 Server Error with HTML body',
-      msg: { type: 'PROXY_FETCH', url: 'https://api.test/error500' },
+      msg: { type: 'PROXY_FETCH', url: 'https://api.thegamesdb.net/error500' },
       mock: async () => ({
         ok: false,
         status: 500,
@@ -138,13 +139,13 @@ async function runProbes() {
     },
     {
       name: 'Network offline TypeError',
-      msg: { type: 'PROXY_FETCH', url: 'https://api.test/offline' },
+      msg: { type: 'PROXY_FETCH', url: 'https://store.steampowered.com/offline' },
       mock: async () => { throw new TypeError('Failed to fetch'); },
       validate: (r) => r.success === false && r.ok === false && r.error.includes('Failed to fetch')
     },
     {
       name: 'Text decode abort error',
-      msg: { type: 'PROXY_FETCH', url: 'https://api.test/abort' },
+      msg: { type: 'PROXY_FETCH', url: 'https://api.notion.com/v1/abort' },
       mock: async () => ({
         ok: true,
         status: 200,
@@ -152,6 +153,12 @@ async function runProbes() {
         text: async () => { throw new Error('Stream reset by peer'); }
       }),
       validate: (r) => r.success === false && r.ok === false && r.error.includes('Stream reset')
+    },
+    {
+      name: 'Disallowed arbitrary host is blocked',
+      msg: { type: 'PROXY_FETCH', url: 'https://evil.example/steal' },
+      mock: async () => { throw new Error('fetch should not be called'); },
+      validate: (r) => r.success === false && r.ok === false && r.error.includes('non autorisée')
     }
   ];
 

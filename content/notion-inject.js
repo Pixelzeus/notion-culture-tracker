@@ -25,13 +25,15 @@
     shadow.appendChild(styleLink);
 
     // 4. Structure HTML du bouton flottant et du tiroir latéral
+    const manifestVersion = browserAPI.runtime?.getManifest?.()?.version || '';
+    const versionBadgeText = manifestVersion ? `v${manifestVersion}` : '';
     const container = document.createElement('div');
     container.className = 'ct-root';
     container.innerHTML = `
       <button id="ctFab" class="ct-fab" title="Ouvrir Culture Tracker (Alt + C)">
         <span class="ct-fab-icon">🍿</span>
         <span class="ct-fab-label">Culture Tracker</span>
-        <span class="ct-fab-badge">v1.4</span>
+        ${versionBadgeText ? `<span class="ct-fab-badge">${versionBadgeText}</span>` : ''}
       </button>
 
       <aside id="ctDrawer" class="ct-drawer" aria-label="Culture Tracker Notion Panel">
@@ -102,7 +104,14 @@
     }, true);
 
     // Messages venant de l'iframe (ex: clic sur un bouton fermer depuis l'interface)
+    let expectedOrigin = null;
+    try {
+      expectedOrigin = new URL(iframeUrl).origin;
+    } catch {
+      expectedOrigin = null;
+    }
     window.addEventListener('message', (e) => {
+      if (expectedOrigin && e.origin !== expectedOrigin) return;
       if (e.data && e.data.type === 'CULTURE_TRACKER_CLOSE') {
         toggleDrawer(false);
       }

@@ -710,6 +710,42 @@ try {
 }
 assert(error401Caught, 'listSharedDatabases lève une exception sur réponse non-ok');
 
+// 14. Tests de durcissement (validation schéma, troncature Notion, dates/URLs strictes)
+console.log('\n🧪 14. Tests de durcissement (Sécurité & Validation Notion)');
+const protoPayload = JSON.parse('{"__proto__":{"polluted":true},"mediaTypes":{"movie":{"properties":{"title":{"notionName":"Title","type":"title"},"__proto__":{"type":"rich_text"}}}}}');
+assert(validateSchema(protoPayload).valid === true, 'validateSchema ignore __proto__ sans échouer ni polluer');
+assert(({}).polluted === undefined, 'Object.prototype non pollué par validateSchema');
+
+const badCustomTemplates = {
+  ...JSON.parse(JSON.stringify(DEFAULT_SCHEMA)),
+  customTemplates: 'invalid'
+};
+assert(validateSchema(badCustomTemplates).valid === false, 'validateSchema rejette customTemplates non-objet');
+
+const badTemplateBlocks = JSON.parse(JSON.stringify(DEFAULT_SCHEMA));
+badTemplateBlocks.mediaTypes.movie.templateBlocks = 'not-an-array';
+assert(validateSchema(badTemplateBlocks).valid === false, 'validateSchema rejette templateBlocks non-tableau');
+
+const longText = 'A'.repeat(2500);
+const truncatedHeading = NotionBlocks.heading(99, longText, 'evil-color" onclick="x', false);
+assert(truncatedHeading.type === 'heading_2', 'heading clamp level invalide vers heading_2');
+assert(truncatedHeading.heading_2.rich_text[0].text.content.length === 1900, 'heading tronque le texte à 1900 caractères');
+assert(truncatedHeading.heading_2.color === 'default', 'heading sanitise la couleur invalide');
+
+const strictProps = buildNotionProperties(
+  { title: 'T'.repeat(2500), releaseDate: '2025foo', storeUrl: 'javascript:alert(1)' },
+  {
+    properties: {
+      title: { notionName: 'Title', type: 'title' },
+      releaseDate: { notionName: 'Release Date', type: 'date' },
+      storeUrl: { notionName: 'URL', type: 'url' }
+    }
+  }
+);
+assert(strictProps.Title.title[0].text.content.length === 2000, 'title tronqué à 2000 caractères');
+assert(!strictProps['Release Date'], 'date malformée (2025foo) ignorée');
+assert(!strictProps.URL, 'URL non-HTTP (javascript:) ignorée');
+
 console.log(`\n========================================`);
 console.log(`RÉSULTAT GLOBAL: ${passed} PASSÉS, ${failed} ÉCHECS`);
 if (failed > 0) {

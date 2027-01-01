@@ -33,8 +33,65 @@ export async function searchSteamGames(query) {
   });
 }
 
+const FRENCH_MONTHS = {
+  'janv': '01', 'janvier': '01', 'jan': '01',
+  'fevr': '02', 'fev': '02', 'fevrier': '02', 'feb': '02',
+  'mars': '03', 'mar': '03',
+  'avr': '04', 'avril': '04', 'apr': '04',
+  'mai': '05', 'may': '05',
+  'juin': '06', 'jun': '06',
+  'juil': '07', 'juillet': '07', 'jul': '07',
+  'aout': '08', 'aug': '08',
+  'sept': '09', 'sep': '09', 'septembre': '09',
+  'oct': '10', 'octobre': '10',
+  'nov': '11', 'novembre': '11',
+  'dec': '12', 'decembre': '12'
+};
+
+function parseSteamReleaseDate(rawDate) {
+  if (!rawDate || typeof rawDate !== 'string') return { year: null, isoDate: null };
+  const matchYear = rawDate.match(/\b(19\d\d|20\d\d)\b/);
+  const year = matchYear ? parseInt(matchYear[1], 10) : null;
+
+  // Format français Steam ex: "26 févr. 2022" ou "15 mai 2024"
+  const normalized = rawDate
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[.,]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const frMatch = normalized.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/);
+  if (frMatch && FRENCH_MONTHS[frMatch[2]]) {
+    const day = frMatch[1].padStart(2, '0');
+    const month = FRENCH_MONTHS[frMatch[2]];
+    return { year, isoDate: `${frMatch[3]}-${month}-${day}` };
+  }
+
+  const parsed = Date.parse(rawDate);
+  if (!isNaN(parsed)) {
+    return { year, isoDate: new Date(parsed).toISOString().split('T')[0] };
+  }
+  return { year, isoDate: null };
+}
+
+function stripHtmlTags(str) {
+  if (!str || typeof str !== 'string') return '';
+  return str
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .trim();
+}
+
 export async function getSteamGameDetails(appId) {
-  const url = `https://store.steampowered.com/api/appdetails?appids=${appId}&l=french`;
+  const url = `https://store.steampowered.com/api/appdetails?appids=${encodeURIComponent(appId)}&l=french`;
   const res = await safeFetch(url);
   if (!res.ok) {
     throw new Error(`Erreur détails Steam (${res.status})`);
@@ -67,18 +124,8 @@ export async function getSteamGameDetails(appId) {
     playerSupport.push('Singleplayer');
   }
 
-  // Année & Date
-  let year = null;
-  let isoDate = null;
-  if (data.release_date && data.release_date.date) {
-    const rawDate = data.release_date.date;
-    const matchYear = rawDate.match(/\b(19\d\d|20\d\d)\b/);
-    if (matchYear) year = parseInt(matchYear[1], 10);
-    const parsed = Date.parse(rawDate);
-    if (!isNaN(parsed)) {
-      isoDate = new Date(parsed).toISOString().split('T')[0];
-    }
-  }
+  // Année & Date (supporte formats français Steam ex: "26 févr. 2022" et formats standards)
+  const { year, isoDate } = parseSteamReleaseDate(data.release_date?.date);
 
   return {
     id: appId,
@@ -90,7 +137,7 @@ export async function getSteamGameDetails(appId) {
     title: data.name,
     originalTitle: 'Plateforme : Steam (PC)',
     gamePlatformName: 'Steam',
-    storeUrl: `https://store.steampowered.com/app/${appId}`,
+    storeUrl: `https://store.steampowered.com/app/${encodeURIComponent(appId)}`,
     releaseDate: isoDate,
     releasedYear: year,
     developers: data.developers || [],
@@ -98,7 +145,7 @@ export async function getSteamGameDetails(appId) {
     playerSupport,
     posterUrl: `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/library_600x900_2x.jpg`,
     backdropUrl: data.header_image || `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`,
-    overview: data.short_description || data.detailed_description || ''
+    overview: stripHtmlTags(data.short_description || data.detailed_description || '')
   };
 }
 

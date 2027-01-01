@@ -58,7 +58,8 @@ const state = {
   activeTemplateMedia: 'movie',
   previewMode: 'tokens', // 'tokens' (WYSIWYG) | 'data' (Aperçu Réel)
   lastFocusedInput: null,
-  slashMenuTargetIndex: -1
+  slashMenuTargetIndex: -1,
+  slashMenuReplaceIndex: -1
 };
 
 // DOM references cache
@@ -84,7 +85,7 @@ function cacheDomElements() {
   // Navigation
   dom.tabBtns = document.querySelectorAll('.tab-btn');
   dom.tabContents = document.querySelectorAll('.tab-content');
-  dom.subtabBtns = document.querySelectorAll('.subtab-btn');
+  dom.subtabBtns = document.querySelectorAll('#tabSchemas .subtab-btn');
   dom.mediaPanels = {
     movie: document.getElementById('mediaPanelMovie'),
     tv: document.getElementById('mediaPanelTv'),
@@ -352,7 +353,7 @@ function setupEventListeners() {
       if (state.schema.mediaTypes?.[media]) {
         state.schema.mediaTypes[media].usePageTemplate = isEnabled;
       }
-      state.config.usePageTemplate = isEnabled;
+      // Ne pas écraser state.config.usePageTemplate global afin de garder le réglage indépendant par média
       markDirty();
       renderLivePreview();
     });
@@ -402,8 +403,20 @@ function setupEventListeners() {
   }
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && dom.notionSlashMenuOverlay && !dom.notionSlashMenuOverlay.classList.contains('hidden')) {
+    if (!dom.notionSlashMenuOverlay || dom.notionSlashMenuOverlay.classList.contains('hidden')) return;
+    if (e.key === 'Escape') {
       closeSlashMenu();
+      return;
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const items = Array.from(dom.notionSlashMenu?.querySelectorAll('.slash-menu-item') || []);
+      if (items.length === 0) return;
+      e.preventDefault();
+      const currentIdx = items.indexOf(document.activeElement);
+      const nextIdx = e.key === 'ArrowDown'
+        ? (currentIdx + 1) % items.length
+        : (currentIdx - 1 + items.length) % items.length;
+      items[nextIdx].focus();
     }
   });
 
@@ -433,7 +446,14 @@ function setupEventListeners() {
           const index = blockRow ? parseInt(blockRow.dataset.index, 10) : -1;
           e.target.value = '';
           e.target.dispatchEvent(new Event('input', { bubbles: true }));
-          openSlashMenu(index >= 0 ? index + 1 : -1);
+          // Si le bloc courant est un paragraphe vide, le remplacer directement (comme Notion)
+          const mediaCfg = state.schema.mediaTypes?.[state.activeTemplateMedia];
+          const currentBlock = index >= 0 ? mediaCfg?.templateBlocks?.[index] : null;
+          if (currentBlock && currentBlock.type === 'paragraph' && !(currentBlock.content || '').trim()) {
+            openSlashMenu(index, index);
+          } else {
+            openSlashMenu(index >= 0 ? index + 1 : -1);
+          }
         }
       }
     });
@@ -932,7 +952,7 @@ async function handleAutoDetectAllDatabases() {
     }
     showToast(`Erreur détection : ${err.message}`, 'error');
   } finally {
-    setButtonLoading(btn, false, '<span>🔍</span> Détecter automatiquement toutes mes bases Notion');
+    setButtonLoading(btn, false, '🔍 Détecter automatiquement toutes mes bases Notion');
   }
 }
 
@@ -999,7 +1019,7 @@ async function handleInspectDistinctDatabase(media) {
     banner.innerHTML = `<span>❌ <strong>Erreur :</strong> ${escapeHtml(err.message)}</span>`;
     showToast(`Échec inspection : ${err.message}`, 'error');
   } finally {
-    setButtonLoading(btn, false, '<span>🔍</span> Auto-découvrir les colonnes');
+    setButtonLoading(btn, false, '🔍 Auto-découvrir les colonnes');
   }
 }
 
@@ -1067,7 +1087,7 @@ async function handleInspectUnifiedDatabase() {
     banner.innerHTML = `<span>❌ <strong>Erreur :</strong> ${escapeHtml(err.message)}</span>`;
     showToast(`Échec inspection : ${err.message}`, 'error');
   } finally {
-    setButtonLoading(btn, false, '<span>🔍</span> Auto-découvrir les colonnes');
+    setButtonLoading(btn, false, '🔍 Auto-découvrir les colonnes');
   }
 }
 
@@ -1337,22 +1357,31 @@ async function handleSave() {
   const apiKey = dom.notionApiKeyInput.value.trim();
   state.config.notionApiKey = apiKey;
 
-  // Sync Database IDs into cultureTrackerConfig
+  // Sync Database IDs into cultureTrackerConfig (avec sanitisation URL -> UUID)
   if (state.schema.databaseMode === 'unified') {
-    state.schema.unifiedDatabase.databaseId = dom.unifiedDbIdInput.value.trim();
+    const rawUnified = dom.unifiedDbIdInput.value.trim();
+    const cleanUnified = rawUnified ? formatDatabaseId(rawUnified) : '';
+    state.schema.unifiedDatabase.databaseId = cleanUnified;
+    dom.unifiedDbIdInput.value = cleanUnified;
   } else {
     if (dom.dbInputs.movie) {
-      const id = dom.dbInputs.movie.value.trim();
+      const raw = dom.dbInputs.movie.value.trim();
+      const id = raw ? formatDatabaseId(raw) : '';
+      dom.dbInputs.movie.value = id;
       state.config.moviesDbId = id;
       if (state.schema.mediaTypes?.movie) state.schema.mediaTypes.movie.databaseId = id;
     }
     if (dom.dbInputs.tv) {
-      const id = dom.dbInputs.tv.value.trim();
+      const raw = dom.dbInputs.tv.value.trim();
+      const id = raw ? formatDatabaseId(raw) : '';
+      dom.dbInputs.tv.value = id;
       state.config.tvShowsDbId = id;
       if (state.schema.mediaTypes?.tv) state.schema.mediaTypes.tv.databaseId = id;
     }
     if (dom.dbInputs.game) {
-      const id = dom.dbInputs.game.value.trim();
+      const raw = dom.dbInputs.game.value.trim();
+      const id = raw ? formatDatabaseId(raw) : '';
+      dom.dbInputs.game.value = id;
       state.config.gamesDbId = id;
       if (state.schema.mediaTypes?.game) state.schema.mediaTypes.game.databaseId = id;
     }
@@ -1670,14 +1699,26 @@ export async function handleImportSchema(file) {
         return;
       }
 
-      // Valid schema - apply to state.schema
+      // Valid schema - strip dangerous prototype-pollution keys before applying
+      const stripDangerousKeys = (value) => {
+        if (Array.isArray(value)) return value.map(stripDangerousKeys);
+        if (!value || typeof value !== 'object') return value;
+        const clean = {};
+        for (const [k, v] of Object.entries(value)) {
+          if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+          clean[k] = stripDangerousKeys(v);
+        }
+        return clean;
+      };
+      const safeParsed = stripDangerousKeys(parsed);
+
       state.schema = {
-        version: parsed.version || '1.0.0',
-        description: parsed.description || state.schema?.description || '',
-        databaseMode: parsed.databaseMode || 'distinct',
-        unifiedDatabase: parsed.unifiedDatabase || state.schema?.unifiedDatabase || {},
-        mediaTypes: parsed.mediaTypes,
-        customTemplates: parsed.customTemplates || state.schema?.customTemplates || {}
+        version: safeParsed.version || '1.0.0',
+        description: safeParsed.description || state.schema?.description || '',
+        databaseMode: safeParsed.databaseMode || 'distinct',
+        unifiedDatabase: safeParsed.unifiedDatabase || state.schema?.unifiedDatabase || {},
+        mediaTypes: safeParsed.mediaTypes,
+        customTemplates: safeParsed.customTemplates || state.schema?.customTemplates || {}
       };
 
       // Ensure templateBlocks exist on all media types
@@ -1938,9 +1979,11 @@ function setPreviewMode(mode) {
 /**
  * Ouvre le Notion Slash Menu Popover
  * @param {number} targetIndex - Position d'insertion (-1 pour la fin)
+ * @param {number} [replaceIndex=-1] - Index d'un paragraphe vide à remplacer directement
  */
-function openSlashMenu(targetIndex = -1) {
+function openSlashMenu(targetIndex = -1, replaceIndex = -1) {
   state.slashMenuTargetIndex = targetIndex;
+  state.slashMenuReplaceIndex = replaceIndex;
   if (dom.notionSlashMenuOverlay) {
     dom.notionSlashMenuOverlay.classList.remove('hidden');
     const firstItem = dom.notionSlashMenu?.querySelector('.slash-menu-item');
@@ -1955,8 +1998,14 @@ function openSlashMenu(targetIndex = -1) {
  */
 function closeSlashMenu() {
   state.slashMenuTargetIndex = -1;
+  state.slashMenuReplaceIndex = -1;
   if (dom.notionSlashMenuOverlay) {
     dom.notionSlashMenuOverlay.classList.add('hidden');
+  }
+  if (state.lastFocusedInput && document.contains(state.lastFocusedInput)) {
+    try {
+      state.lastFocusedInput.focus();
+    } catch (_) {}
   }
 }
 
@@ -2043,10 +2092,12 @@ function addBlockFromPalette(blockType, insertIndex = null) {
     mediaCfg.templateBlocks = [];
   }
 
+  const replaceIdx = state.slashMenuReplaceIndex;
   const targetIdx = (insertIndex !== null && insertIndex !== undefined)
     ? insertIndex
     : (state.slashMenuTargetIndex >= 0 ? state.slashMenuTargetIndex : -1);
   state.slashMenuTargetIndex = -1;
+  state.slashMenuReplaceIndex = -1;
 
   const newId = `blk_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 4)}`;
   let newBlock = null;
@@ -2091,7 +2142,9 @@ function addBlockFromPalette(blockType, insertIndex = null) {
       newBlock = { id: newId, type: 'paragraph', content: '', color: 'default' };
   }
 
-  if (targetIdx >= 0 && targetIdx <= mediaCfg.templateBlocks.length) {
+  if (replaceIdx >= 0 && replaceIdx < mediaCfg.templateBlocks.length) {
+    mediaCfg.templateBlocks.splice(replaceIdx, 1, newBlock);
+  } else if (targetIdx >= 0 && targetIdx <= mediaCfg.templateBlocks.length) {
     mediaCfg.templateBlocks.splice(targetIdx, 0, newBlock);
   } else {
     mediaCfg.templateBlocks.push(newBlock);
@@ -2146,8 +2199,40 @@ function handleBlockFieldInput(e) {
       } else if (field === 'level') {
         block.level = parseInt(target.value, 10);
         block.type = `heading_${block.level}`;
+        mediaCfg.template = 'custom';
+        if (dom.templatePresetSelector) dom.templatePresetSelector.value = 'custom';
+        markDirty();
+        renderTemplateBlocksList();
+        renderLivePreview();
+        return;
       } else {
         block[field] = target.value;
+        // Mise à jour ciblée du résumé de toggle et de la miniature image sans perdre le focus
+        if (block.type === 'toggle' && field === 'title') {
+          const summaryLabel = target.closest('details.notion-block-toggle')?.querySelector('summary > span:last-child');
+          if (summaryLabel) {
+            summaryLabel.textContent = target.value || 'Titre déroulant';
+          }
+        }
+        if (block.type === 'image' && field === 'url') {
+          const card = target.closest('.block-fields');
+          if (card) {
+            let thumb = card.querySelector('img.editor-img-thumb');
+            const isHttp = /^https?:\/\//i.test(target.value.trim());
+            if (isHttp) {
+              if (!thumb) {
+                thumb = document.createElement('img');
+                thumb.className = 'editor-img-thumb';
+                thumb.alt = 'thumbnail';
+                thumb.style.cssText = 'height: 30px; border-radius: 4px; border: 1px solid var(--notion-border, #2f2f2f); margin-left: auto;';
+                card.querySelector('.image-quick-actions')?.appendChild(thumb);
+              }
+              thumb.src = target.value.trim();
+            } else if (thumb) {
+              thumb.remove();
+            }
+          }
+        }
       }
       mediaCfg.template = 'custom';
       if (dom.templatePresetSelector) dom.templatePresetSelector.value = 'custom';
@@ -2258,6 +2343,21 @@ function handleBlockActionClick(e) {
       else if (type === 'callout') subBlock = { id: newChildId, type: 'callout', content: '', emoji: '📌', color: 'default' };
       else if (type === 'toggle') subBlock = { id: newChildId, type: 'toggle', title: 'Titre', color: 'default', children: [] };
       parentBlock.columns[colIndex].children.push(subBlock);
+      mediaCfg.template = 'custom';
+      if (dom.templatePresetSelector) dom.templatePresetSelector.value = 'custom';
+      markDirty();
+      renderTemplateBlocksList();
+      renderLivePreview();
+    }
+  } else if (action === 'set-col-sub-val') {
+    const parentIndex = parseInt(target.dataset.parentIndex, 10);
+    const colIndex = parseInt(target.dataset.colIndex, 10);
+    const subIndex = parseInt(target.dataset.subIndex, 10);
+    const field = target.dataset.field;
+    const val = target.dataset.val;
+    const subBlock = blocks[parentIndex]?.columns?.[colIndex]?.children?.[subIndex];
+    if (subBlock && field) {
+      subBlock[field] = val;
       mediaCfg.template = 'custom';
       if (dom.templatePresetSelector) dom.templatePresetSelector.value = 'custom';
       markDirty();
@@ -2391,14 +2491,14 @@ function renderTemplateBlocksList() {
         <div class="block-field-row" style="margin-bottom: 6px;">
           <input type="text" class="block-input notion-inline-input" data-action="edit-block" data-field="url" data-index="${i}" value="${escapeHtml(b.url || '')}" placeholder="URL d'image ou {{posterUrl}}">
         </div>
-        <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+        <div class="image-quick-actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
           <button type="button" class="btn btn-secondary" data-action="set-image-url" data-index="${i}" data-val="{{posterUrl}}" style="padding: 4px 10px; font-size: 11.5px; min-height: 28px;">
             🖼️ Affiche {{posterUrl}}
           </button>
           <button type="button" class="btn btn-secondary" data-action="set-image-url" data-index="${i}" data-val="{{backdropUrl}}" style="padding: 4px 10px; font-size: 11.5px; min-height: 28px;">
             🌅 Bannière {{backdropUrl}}
           </button>
-          ${b.url && b.url.startsWith('http') ? `<img src="${escapeHtml(b.url)}" alt="thumbnail" style="height: 30px; border-radius: 4px; border: 1px solid var(--notion-border, #2f2f2f); margin-left: auto;">` : ''}
+          ${b.url && /^https?:\/\//i.test(b.url.trim()) ? `<img class="editor-img-thumb" src="${escapeHtml(b.url.trim())}" alt="thumbnail" style="height: 30px; border-radius: 4px; border: 1px solid var(--notion-border, #2f2f2f); margin-left: auto;">` : ''}
         </div>
       `;
     } else if (b.type === 'divider') {
@@ -2458,9 +2558,20 @@ function renderTemplateBlocksList() {
 
         let subInput = '';
         if (sub.type === 'image') {
-          subInput = `<input type="text" class="block-input notion-inline-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="url" value="${escapeHtml(sub.url || '')}" placeholder="URL image">`;
+          subInput = `
+            <input type="text" class="block-input notion-inline-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="url" value="${escapeHtml(sub.url || '')}" placeholder="URL image ou {{posterUrl}}">
+            <div style="display: flex; gap: 4px; margin-top: 4px;">
+              <button type="button" class="btn btn-secondary" data-action="set-col-sub-val" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="url" data-val="{{posterUrl}}" style="padding: 1px 6px; font-size: 10px; min-height: 20px;">Affiche</button>
+              <button type="button" class="btn btn-secondary" data-action="set-col-sub-val" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="url" data-val="{{backdropUrl}}" style="padding: 1px 6px; font-size: 10px; min-height: 20px;">Bannière</button>
+            </div>`;
         } else if (sub.type === 'toggle') {
           subInput = `<input type="text" class="block-input notion-inline-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="title" value="${escapeHtml(sub.title || '')}" placeholder="Titre toggle">`;
+        } else if (sub.type === 'callout') {
+          subInput = `
+            <div style="display: flex; gap: 4px;">
+              <input type="text" class="block-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="emoji" value="${escapeHtml(sub.emoji || '📌')}" style="width: 38px; text-align: center; padding: 2px;" title="Icône émoji">
+              <input type="text" class="block-input notion-inline-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="content" value="${escapeHtml(sub.content || '')}" placeholder="Contenu...">
+            </div>`;
         } else {
           subInput = `<input type="text" class="block-input notion-inline-input" data-action="edit-col-sub" data-parent-index="${i}" data-col-index="${colIdx}" data-sub-index="${sIdx}" data-field="content" value="${escapeHtml(sub.content || '')}" placeholder="Contenu...">`;
         }
@@ -2481,10 +2592,11 @@ function renderTemplateBlocksList() {
           <div class="column-sub-box">
             <div class="column-sub-header">
               <span>Colonne Gauche (${col1Children.length})</span>
-              <div style="display: flex; gap: 4px;">
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="0" data-type="heading_2" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+H2</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="0" data-type="image" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Img</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="0" data-type="paragraph" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+P</button>
+                <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="0" data-type="toggle" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Tog</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="0" data-type="callout" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Call</button>
               </div>
             </div>
@@ -2494,11 +2606,12 @@ function renderTemplateBlocksList() {
           <div class="column-sub-box">
             <div class="column-sub-header">
               <span>Colonne Droite (${col2Children.length})</span>
-              <div style="display: flex; gap: 4px;">
+              <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="1" data-type="heading_2" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+H2</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="1" data-type="image" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Img</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="1" data-type="paragraph" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+P</button>
                 <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="1" data-type="toggle" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Tog</button>
+                <button type="button" class="btn btn-secondary" data-action="add-col-child" data-parent-index="${i}" data-col-index="1" data-type="callout" style="padding: 2px 6px; font-size: 10px; min-height: 22px;">+Call</button>
               </div>
             </div>
             ${renderColChildren(col2Children, 1) || '<div style="font-size: 11px; color: var(--notion-text-muted, #777); font-style: italic;">Colonne 2 vide</div>'}
@@ -2518,11 +2631,6 @@ function renderTemplateBlocksList() {
         <div class="notion-block-content">
           <div class="block-card-header">
             <div class="block-type-badge">${badge}</div>
-            <div class="block-actions">
-              <button type="button" class="btn-block-action" data-action="move-up" data-index="${i}" ${isFirst ? 'disabled' : ''} title="Monter">▲</button>
-              <button type="button" class="btn-block-action" data-action="move-down" data-index="${i}" ${isLast ? 'disabled' : ''} title="Descendre">▼</button>
-              <button type="button" class="btn-block-action btn-delete" data-action="delete-block" data-index="${i}" title="Supprimer">🗑️</button>
-            </div>
           </div>
           <div class="block-fields">
             ${fieldsHtml}
@@ -2577,9 +2685,15 @@ function renderLivePreview() {
     return escapeHtml(resolveVariables(text, sample));
   };
 
+  const ALLOWED_PREVIEW_COLORS = new Set([
+    'default', 'blue', 'gray', 'brown', 'orange', 'yellow', 'green', 'red', 'purple', 'pink',
+    'gray_background', 'brown_background', 'orange_background', 'yellow_background',
+    'green_background', 'blue_background', 'purple_background', 'pink_background', 'red_background'
+  ]);
+
   const renderBlockPreview = (b) => {
     if (!b || !b.type) return '';
-    const colorClass = b.color ? `color-${b.color}` : '';
+    const colorClass = (b.color && ALLOWED_PREVIEW_COLORS.has(b.color)) ? `color-${b.color}` : '';
 
     switch (b.type) {
       case 'heading_1':

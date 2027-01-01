@@ -60,7 +60,7 @@ export function buildNotionProperties(itemData, mediaSchema, lookupTables = {}) 
     switch (propType) {
       case 'title':
         properties[notionName] = {
-          title: [{ text: { content: String(rawVal) } }]
+          title: [{ text: { content: String(rawVal).slice(0, 2000) } }]
         };
         break;
 
@@ -117,12 +117,13 @@ export function buildNotionProperties(itemData, mediaSchema, lookupTables = {}) 
         break;
       }
 
-      case 'date':
-        // Format YYYY-MM-DD
-        if (typeof rawVal === 'string' && /^\d{4}/.test(rawVal)) {
+      case 'date': {
+        // Format strict YYYY-MM-DD (ou ISO débutant par YYYY-MM-DD)
+        if (typeof rawVal === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawVal)) {
           properties[notionName] = { date: { start: rawVal.slice(0, 10) } };
         }
         break;
+      }
 
       case 'rich_text':
         properties[notionName] = {
@@ -131,7 +132,9 @@ export function buildNotionProperties(itemData, mediaSchema, lookupTables = {}) 
         break;
 
       case 'url':
-        properties[notionName] = { url: String(rawVal) };
+        if (typeof rawVal === 'string' && /^https?:\/\//i.test(rawVal.trim())) {
+          properties[notionName] = { url: rawVal.trim() };
+        }
         break;
 
       case 'checkbox':

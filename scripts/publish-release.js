@@ -6,16 +6,16 @@
  *
  * Automates the release publication and multi-browser asset distribution to GitHub:
  * - Reads GitHub token from environment (GITHUB_TOKEN) or git remote URL.
- * - Targets repository Pixelzeus/notion-culture-tracker and release tag v1.6.0.
+ * - Targets repository Pixelzeus/notion-culture-tracker and release tag v1.6.1.
  * - Updates release title to:
- *   "Culture Tracker v1.6.0 — Rework UI Notion & Multi-navigateurs (Firefox, Chrome & Safari)"
+ *   "Culture Tracker v1.6.1 — Audit, Correctifs & UI Notion"
  * - Updates release body with comprehensive multi-platform changelog and 3-browser install guides.
  * - Deletes any duplicate existing release assets to prevent HTTP 422 errors.
  * - Uploads all 4 binary assets from dist/:
- *   * dist/culture-tracker-v1.6.0-chrome.zip   (application/zip)
- *   * dist/culture-tracker-v1.6.0-firefox.xpi  (application/x-xpinstall)
- *   * dist/culture-tracker-v1.6.0-firefox.zip  (application/zip)
- *   * dist/culture-tracker-v1.6.0-safari.zip   (application/zip)
+ *   * dist/culture-tracker-v1.6.1-chrome.zip   (application/zip)
+ *   * dist/culture-tracker-v1.6.1-firefox.xpi  (application/x-xpinstall)
+ *   * dist/culture-tracker-v1.6.1-firefox.zip  (application/zip)
+ *   * dist/culture-tracker-v1.6.1-safari.zip   (application/zip)
  * - Verifies attached assets via GitHub REST API query.
  *
  * Zero external npm runtime dependencies (uses Node.js built-ins: https, fs, path, child_process, url).
@@ -33,14 +33,14 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 export const DEFAULT_REPO = 'Pixelzeus/notion-culture-tracker';
-export const DEFAULT_TAG = 'v1.6.0';
-export const RELEASE_TITLE = 'Culture Tracker v1.6.0 — Rework UI Notion & Multi-navigateurs (Firefox, Chrome & Safari)';
+export const DEFAULT_TAG = 'v1.6.1';
+export const RELEASE_TITLE = 'Culture Tracker v1.6.1 — Audit, Correctifs & UI Notion';
 
 export const TARGET_ASSETS = [
-  { name: 'culture-tracker-v1.6.0-chrome.zip', type: 'application/zip' },
-  { name: 'culture-tracker-v1.6.0-firefox.xpi', type: 'application/x-xpinstall' },
-  { name: 'culture-tracker-v1.6.0-firefox.zip', type: 'application/zip' },
-  { name: 'culture-tracker-v1.6.0-safari.zip', type: 'application/zip' }
+  { name: 'culture-tracker-v1.6.1-chrome.zip', type: 'application/zip' },
+  { name: 'culture-tracker-v1.6.1-firefox.xpi', type: 'application/x-xpinstall' },
+  { name: 'culture-tracker-v1.6.1-firefox.zip', type: 'application/zip' },
+  { name: 'culture-tracker-v1.6.1-safari.zip', type: 'application/zip' }
 ];
 
 /**
@@ -80,7 +80,8 @@ export function extractToken(explicitToken) {
     } catch (_) {}
   }
 
-  throw new Error('Token GitHub manquant. Définissez GITHUB_TOKEN ou configurez le remote git origin avec le token d\'authentification.');
+  // Read token from environment only — avoid recommending tokens embedded in git remote URLs
+  throw new Error('Token GitHub manquant. Définissez la variable d\'environnement GITHUB_TOKEN ou passez --token=<votre_token>.');
 }
 
 /**
@@ -328,55 +329,63 @@ export async function listReleaseAssets(repo, releaseId, token) {
 }
 
 /**
- * Builds the comprehensive release notes content for v1.6.0.
+ * Builds the comprehensive release notes content for v1.6.1.
  * Preserves the original changelog section while adding multi-platform details.
  * @returns {string}
  */
 export function buildReleaseNotes() {
-  return `## 🍿 Culture Tracker v1.6.0 — Rework UI Notion & Multi-navigateurs (Firefox, Chrome & Safari)
+  return `## 🍿 Culture Tracker v1.6.1 — Audit, Correctifs & UI Notion
 
 Extension officielle pour importer facilement vos **Films**, **Séries** (TMDb) et **Jeux Vidéo** (TheGamesDB & Steam) dans votre espace **Notion** avec templates de page automatiques et jaquettes officielles.
 
-### 🚀 Nouveautés de la version 1.6.0
-* **Rework Ergonomique Majeur de l'Association des Bases Notion** :
-  * 🪄 **Auto-Détection en 1 Clic** : Nouveau bouton \`Auto-détecter toutes les bases\` interrogeant l'API Notion Search pour lister et pré-sélectionner automatiquement vos bases de données (Films, Séries, Jeux Vidéo ou Base Unifiée).
-  * 📋 **Menus Déroulants Intelligents** : Sélecteur visuel avec émojis, titres et statuts, avec possibilité de basculer en saisie manuelle si désiré.
-  * 🧹 **Nettoyage et Désensibilisation d'URL Robuste** : Nettoyage automatique en temps réel des identifiants Notion collés, supprimant les paramètres de requête (\`?v=...\`), ancres (\`#...\`), slugs et chemins d'accès pour éliminer définitivement l'erreur Notion 400 (\`query.v should not be present\`).
-  * ⚡ **Inspection Immédiate des Colonnes** : Dès la sélection d'une base dans la liste, ses colonnes et propriétés sont automatiquement analysées et pré-mappées.
-* **Support Multi-Navigateurs Complet & Corrections Zen Browser / Firefox** :
-  * Packages Manifest V3 officiels disponibles pour **Google Chrome**, **Mozilla Firefox / Zen Browser** et **Apple Safari**.
-  * Résolution des problèmes de chargement des options avancées sous Firefox / Zen Browser, mise à niveau CSP et gestion cross-origin.
-* **Adaptation Mobile & Tablette (UX Tactile)** : Interface responsive fluide sans débordement horizontal (largeurs <= 420px), zones tactiles confortables (>= 44x44px) et disposition empilable des formulaires sur écrans étroits (<= 380px).
-* **Intégration Directe dans l'UI de Notion** : Un bouton flottant discret \`🍿 Culture Tracker\` et le raccourci \`Alt + C\` déploient un panneau latéral rétractable (460px) directement sur Notion (avec bascule 100vw sur mobile <= 480px).
-* **Jeux Vidéo Multiplateformes** : Support complet de TheGamesDB et Steam avec jaquettes HD, genres, plateformes, support joueurs et templates de page (\`Game Title Here\`).
-* **Films & Séries (TMDb)** : Affiches officielles, casting, dates de sortie, fournisseurs de streaming français (Netflix, Prime, Disney+...) et templates 2 colonnes avec sections dépliantes (*Pros/Cons*, *DLC*, *Guides*, *Screenshots*, *Notes*).
-* **Diagnostic en 1 Clic** : Bouton \`🔍 Tester toutes les APIs\` dans les paramètres (test simultané TMDb, Notion, TheGamesDB et Steam).
+### 🛡️ Sécurité & Correctifs de la version 1.6.1
+* **Constructeur de Templates Notion (WYSIWYG)** :
+  * Canvas de document authentique façon Notion avec bannière dynamique, icône, édition en place, menu slash (\`/\`) et ruban de variables dynamiques.
+  * Remplacement direct d'un paragraphe vide lors de l'utilisation de \`/\`, navigation clavier (\`↑\`/\`↓\`/\`Échap\`) et restauration du focus.
+  * Correction de la séparation des sous-onglets entre **Schémas** et **Templates** et de l'interrupteur **Corps de page Notion** désormais indépendant par média.
+  * Correction de la largeur de la barre d'actions latérale (\`.notion-block-gutter\`), boutons symétriques dans les 2 colonnes, suppression des boutons dupliqués et support tactile/mobile.
+  * Mise à jour en direct du badge de titre (H1/H2/H3), du résumé des toggles et des miniatures d'images.
+* **Durcissement Sécurité & Réseau** :
+  * Limitation des en-têtes CORS Firefox aux seules requêtes de l'extension (\`tabId === -1\` ou \`originUrl\` de l'extension).
+  * Validation de l'émetteur et allowlist HTTPS stricte pour \`PROXY_FETCH\` dans \`background.js\`.
+  * Restriction de \`web_accessible_resources\`, vérification d'origine sur \`postMessage\`, validation HTTPS sur les URLs d'images/liens et nettoyage des clés dangereuses (\`__proto__\`, \`constructor\`, \`prototype\`) à l'import de schéma.
+  * Suppression de l'avertissement recommandant des tokens dans l'URL du remote Git.
+* **Corrections API & Interface** :
+  * Correction des boutons affichant \`<span>🔍</span>\` en texte brut après auto-détection/inspection.
+  * Correction de la détection de plateforme dans les résultats TheGamesDB (\`include.platform.data\`).
+  * Support des dates françaises Steam (ex: \`26 févr. 2022\`) et suppression des balises HTML dans les descriptions.
+  * Sanitisation des IDs de base Notion dans \`testNotionConnection()\` et les paramètres de la popup.
+  * Préservation des libellés de note texte pour les colonnes \`select\`/\`status\`, icône emoji directe pour les jeux vidéo, troncature Notion à 1900/2000 caractères et validation stricte des dates/URLs.
+  * Séparation propre \`summary\` vs \`notes\` pour les Films & Séries, prise en compte de la case template par import et badge de version dynamique dans le panneau Notion.
+* **Hygiène du Projet** :
+  * Nettoyage automatique de \`dist/<browser>/\` dans \`scripts/build.js\`, ajout du fichier \`LICENSE\` (MIT), mise à jour de \`README.md\` et \`AGENTS.md\`.
+  * Suite complète de tests 100% au vert (150 adapter + 29 browser-adapter + 220 E2E + 1 015 tests adversariaux).
 
 ### 📦 Fichiers Disponibles au Téléchargement
-* **Google Chrome / Chromium** (Edge, Brave, Opera) : \`culture-tracker-v1.6.0-chrome.zip\` (Manifest V3 avec Service Worker)
-* **Mozilla Firefox & Zen Browser** : \`culture-tracker-v1.6.0-firefox.xpi\` et \`culture-tracker-v1.6.0-firefox.zip\` (Manifest V3 avec Event Script et Gecko ID)
-* **Apple Safari** : \`culture-tracker-v1.6.0-safari.zip\` (Manifest V3 WebExtension standard, compatible macOS, iPadOS, iOS)
+* **Google Chrome / Chromium** (Edge, Brave, Opera) : \`culture-tracker-v1.6.1-chrome.zip\` (Manifest V3 avec Service Worker)
+* **Mozilla Firefox & Zen Browser** : \`culture-tracker-v1.6.1-firefox.xpi\` et \`culture-tracker-v1.6.1-firefox.zip\` (Manifest V3 avec Event Script et Gecko ID)
+* **Apple Safari** : \`culture-tracker-v1.6.1-safari.zip\` (Manifest V3 WebExtension standard, compatible macOS, iPadOS, iOS)
 
 ---
 
 ### 🛠️ Guide d'Installation par Navigateur
 
 #### 1. Google Chrome & Chromium (Brave, Edge, Opera, Vivaldi)
-1. Téléchargez et décompressez **\`culture-tracker-v1.6.0-chrome.zip\`**.
+1. Téléchargez et décompressez **\`culture-tracker-v1.6.1-chrome.zip\`**.
 2. Dans la barre d'adresse de Chrome, accédez à \`chrome://extensions\`.
 3. Activez le commutateur **« Mode développeur »** (*Developer mode*) en haut à droite.
 4. Cliquez sur le bouton **« Charger l'extension non empaquetée »** (*Load unpacked*).
 5. Sélectionnez le dossier décompressé de l'extension.
 
 #### 2. Mozilla Firefox & Zen Browser
-1. Téléchargez le fichier **\`culture-tracker-v1.6.0-firefox.zip\`** ou **\`culture-tracker-v1.6.0-firefox.xpi\`**.
+1. Téléchargez le fichier **\`culture-tracker-v1.6.1-firefox.zip\`** ou **\`culture-tracker-v1.6.1-firefox.xpi\`**.
 2. Dans Firefox ou Zen Browser, accédez à \`about:debugging#/runtime/this-firefox\`.
 3. Cliquez sur **« Charger un module temporaire... »** (*Load Temporary Add-on*).
 4. Sélectionnez le fichier \`.xpi\` téléchargé (ou le fichier \`manifest.json\` extrait de l'archive zip).
 *(Astuce Zen Browser / Firefox Developer Edition : pour autoriser l'installation permanente sans passer par AMO, passez \`xpinstall.signatures.required\` à \`false\` dans \`about:config\`)*.
 
 #### 3. Apple Safari (macOS, iPadOS & iOS)
-1. Téléchargez et décompressez **\`culture-tracker-v1.6.0-safari.zip\`**.
+1. Téléchargez et décompressez **\`culture-tracker-v1.6.1-safari.zip\`**.
 2. Dans Safari, ouvrez **Réglages** > **Avancé** et cochez **« Afficher les fonctionnalités pour les développeurs web »**.
 3. Dans le menu **Développement**, cochez **« Autoriser les extensions non signées »**.
 4. Vous pouvez charger le dossier décompressé ou utiliser l'outil de conversion Xcode :
@@ -555,7 +564,7 @@ export async function runCLI() {
       console.log('  --dry-run          Simulate publication without modifying GitHub release');
       console.log('  --token=<token>    Specify GitHub Personal Access Token (defaults to env or git remote)');
       console.log('  --repo=<user/repo> GitHub repository (defaults to Pixelzeus/notion-culture-tracker)');
-      console.log('  --tag=<tag>        Release tag to target (defaults to v1.6.0)');
+      console.log('  --tag=<tag>        Release tag to target (defaults to v1.6.1)');
       console.log('  --help, -h         Show this help message');
       process.exit(0);
     }

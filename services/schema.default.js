@@ -117,10 +117,23 @@ export function validateSchema(schemaObject) {
 
   const permittedTypesSet = new Set(PERMITTED_NOTION_TYPES);
 
+  const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+
+  if (schemaObject.customTemplates !== undefined) {
+    if (!schemaObject.customTemplates || typeof schemaObject.customTemplates !== 'object' || Array.isArray(schemaObject.customTemplates)) {
+      errors.push("La section 'customTemplates' doit être un objet.");
+    }
+  }
+
   for (const [mediaKey, mediaConfig] of Object.entries(schemaObject.mediaTypes)) {
+    if (forbiddenKeys.has(mediaKey)) continue;
     if (!mediaConfig || typeof mediaConfig !== 'object' || Array.isArray(mediaConfig)) {
       errors.push(`La configuration du média "${mediaKey}" doit être un objet.`);
       continue;
+    }
+
+    if (mediaConfig.templateBlocks !== undefined && !Array.isArray(mediaConfig.templateBlocks)) {
+      errors.push(`La propriété "templateBlocks" du média "${mediaKey}" doit être un tableau.`);
     }
 
     if (!mediaConfig.properties || typeof mediaConfig.properties !== 'object' || Array.isArray(mediaConfig.properties)) {
@@ -140,6 +153,7 @@ export function validateSchema(schemaObject) {
     }
 
     for (const [propKey, propVal] of Object.entries(mediaConfig.properties)) {
+      if (forbiddenKeys.has(propKey)) continue;
       if (!propVal || typeof propVal !== 'object' || Array.isArray(propVal)) {
         errors.push(`La propriété "${mediaKey}.${propKey}" doit être un objet.`);
         continue;

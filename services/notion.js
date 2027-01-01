@@ -8,7 +8,6 @@ import {
   NOTION_KNOWN_YEARS,
   DEFAULT_CONFIG
 } from './config.js';
-import { buildTvTemplateBlocks, buildMovieTemplateBlocks, buildGameTemplateBlocks } from './templates.js';
 import { renderTemplateBlocks } from './template-engine.js';
 import { DEFAULT_SCHEMA } from './schema.default.js';
 import { safeFetch } from './fetch-proxy.js';
@@ -30,7 +29,8 @@ function getHeaders(apiKey) {
 export async function testNotionConnection(config) {
   const apiKey = config.notionApiKey || DEFAULT_CONFIG.notionApiKey;
   if (!apiKey) throw new Error('Clé API Notion manquante.');
-  const dbId = config.moviesDbId || DEFAULT_CONFIG.moviesDbId;
+  const dbId = formatDatabaseId(config.moviesDbId || DEFAULT_CONFIG.moviesDbId);
+  if (!dbId) throw new Error('ID de base de données Films manquant.');
   const res = await safeFetch(`${NOTION_API_URL}/databases/${dbId}`, {
     method: 'GET',
     headers: getHeaders(apiKey)
@@ -186,13 +186,17 @@ export async function createMediaPage(itemData, config) {
   };
 
   // 3. Normalisation des données média pour l'adaptateur
+  const ratingPropType = (mediaSchema.properties?.rating?.type || '').toLowerCase();
   let parsedRating = itemData.rating !== undefined ? itemData.rating : itemData.gameRating;
   if (typeof parsedRating === 'string') {
-    if (parsedRating.startsWith('⭐')) {
-      parsedRating = (parsedRating.match(/⭐/g) || []).length;
-    } else if (!isNaN(parseFloat(parsedRating))) {
-      parsedRating = parseFloat(parsedRating);
+    if (ratingPropType === 'number' || ratingPropType === '') {
+      if (parsedRating.startsWith('⭐')) {
+        parsedRating = (parsedRating.match(/⭐/g) || []).length;
+      } else if (!isNaN(parseFloat(parsedRating))) {
+        parsedRating = parseFloat(parsedRating);
+      }
     }
+    // Pour 'select' / 'status' / 'rich_text', conserver le libellé texte d'origine
   }
 
   const normalizedItemData = {
@@ -257,10 +261,10 @@ export async function createMediaPage(itemData, config) {
     coverUrl = null;
   }
 
-  // 7. Icône de page Notion
+  // 7. Icône de page Notion (emoji standard supporté directement par l'API Notion v1)
   let iconPayload;
   if (isGame) {
-    iconPayload = { type: 'icon', icon: { name: 'video-game', color: 'blue' } };
+    iconPayload = { type: 'emoji', emoji: '🎮' };
   } else if (isMovie) {
     iconPayload = { type: 'emoji', emoji: '🎥' };
   } else {
@@ -268,7 +272,9 @@ export async function createMediaPage(itemData, config) {
   }
 
   // 8. Génération des blocs de corps de page (Template)
-  const isTemplateEnabled = config.usePageTemplate !== false && mediaSchema.usePageTemplate !== false;
+  const isTemplateEnabled = typeof config.usePageTemplateOverride === 'boolean'
+    ? config.usePageTemplateOverride
+    : (config.usePageTemplate !== false && mediaSchema.usePageTemplate !== false);
   const templateDef = mediaSchema.templateBlocks || mediaSchema.template || (isGame ? 'game-default' : (isMovie ? 'movie-default' : 'tv-default'));
   const validPosterUrl = (itemData.posterUrl && itemData.posterUrl.startsWith('http'))
     ? itemData.posterUrl
@@ -333,9 +339,12 @@ export async function createMediaPage(itemData, config) {
   }
 
   const createdPage = await res.json();
+  const safeUrl = (typeof createdPage.url === 'string' && /^https?:\/\//i.test(createdPage.url))
+    ? createdPage.url
+    : `https://notion.so/${String(createdPage.id || '').replace(/-/g, '')}`;
   return {
     id: createdPage.id,
-    url: createdPage.url || `https://notion.so/${createdPage.id.replace(/-/g, '')}`
+    url: safeUrl
   };
 }
 

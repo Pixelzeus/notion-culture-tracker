@@ -45,7 +45,7 @@ export async function searchTheGamesDb(query, config) {
   const json = await res.json();
   const rawGames = json.data?.games || [];
   const boxarts = json.include?.boxart?.data || {};
-  const platforms = json.include?.platform || {};
+  const platforms = json.include?.platform?.data || json.include?.platform || {};
   const baseUrlMedium = json.include?.boxart?.base_url?.medium || 'https://cdn.thegamesdb.net/images/medium/';
 
   return rawGames.map(game => {
@@ -81,8 +81,8 @@ export async function getTheGamesDbDetails(gameId, config) {
 
   // Requêtes en parallèle pour les données du jeu et les images
   const [gameRes, imagesRes] = await Promise.all([
-    safeFetch(`${TGDB_BASE_URL}/Games/ByGameID?apikey=${encodeURIComponent(apiKey)}&id=${gameId}&fields=overview,genres,players,publishers,developers&include=boxart,platform`),
-    safeFetch(`${TGDB_BASE_URL}/Games/Images?apikey=${encodeURIComponent(apiKey)}&games_id=${gameId}`)
+    safeFetch(`${TGDB_BASE_URL}/Games/ByGameID?apikey=${encodeURIComponent(apiKey)}&id=${encodeURIComponent(gameId)}&fields=overview,genres,players,publishers,developers&include=boxart,platform`),
+    safeFetch(`${TGDB_BASE_URL}/Games/Images?apikey=${encodeURIComponent(apiKey)}&games_id=${encodeURIComponent(gameId)}`)
   ]);
 
   if (!gameRes.ok) {

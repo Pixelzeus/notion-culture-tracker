@@ -24,7 +24,7 @@ import {
 } from '../services/notion.js';
 import { browserAPI } from '../services/browser-adapter.js';
 import { DEFAULT_SCHEMA } from '../services/schema.default.js';
-import { runDryRunDiagnostic } from '../services/schema-discovery.js';
+import { runDryRunDiagnostic, formatDatabaseId } from '../services/schema-discovery.js';
 
 // État de l'application
 const state = {
@@ -132,11 +132,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   const isEmbedded = urlParams.get('mode') === 'embedded' || window.self !== window.top;
   if (isEmbedded) {
     document.body.classList.add('embedded');
+    let parentOrigin = '*';
+    if (document.referrer) {
+      try {
+        const refOrigin = new URL(document.referrer).origin;
+        if (/^https:\/\/(www\.|app\.)?notion\.(so|com)$/i.test(refOrigin)) {
+          parentOrigin = refOrigin;
+        }
+      } catch (_) {}
+    }
     const btnEmbeddedClose = document.getElementById('btnEmbeddedClose');
     if (btnEmbeddedClose) {
       btnEmbeddedClose.addEventListener('click', () => {
         if (window.parent) {
-          window.parent.postMessage({ type: 'CULTURE_TRACKER_CLOSE' }, '*');
+          window.parent.postMessage({ type: 'CULTURE_TRACKER_CLOSE' }, parentOrigin);
         }
       });
     }
@@ -144,7 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         if (window.parent) {
-          window.parent.postMessage({ type: 'CULTURE_TRACKER_CLOSE' }, '*');
+          window.parent.postMessage({ type: 'CULTURE_TRACKER_CLOSE' }, parentOrigin);
         }
       }
     });
@@ -332,6 +341,14 @@ function setupEventListeners() {
     }
   });
 
+  if (dom.detailPoster) {
+    dom.detailPoster.addEventListener('error', () => {
+      if (!dom.detailPoster.src.endsWith('/icons/icon-128.png')) {
+        dom.detailPoster.src = '../icons/icon-128.png';
+      }
+    });
+  }
+
   dom.importForm.addEventListener('submit', handleImportSubmit);
   dom.settingsForm.addEventListener('submit', handleSaveSettings);
   if (dom.btnTestAllApis) {
@@ -456,6 +473,13 @@ function renderSearchResults(results) {
       </div>
     `;
 
+    const imgEl = card.querySelector('img.result-poster');
+    if (imgEl) {
+      imgEl.addEventListener('error', () => {
+        imgEl.src = '../icons/icon-48.png';
+      }, { once: true });
+    }
+
     card.addEventListener('click', () => openDetailView(item));
     dom.resultsList.appendChild(card);
   });
@@ -493,10 +517,15 @@ async function openDetailView(basicItem) {
     dom.detailYear.textContent = details.releasedYear ? details.releasedYear : '';
     dom.detailVote.textContent = basicItem.voteAverage ? `⭐ TMDb ${basicItem.voteAverage}/10` : '';
 
-    // Bannières & Affiches
-    const bgUrl = details.backdropUrl || details.posterUrl || '';
-    dom.bannerPreview.style.backgroundImage = bgUrl ? `url('${bgUrl}')` : 'none';
-    dom.detailPoster.src = details.posterUrl || '../icons/icon-128.png';
+    // Bannières & Affiches (avec validation protocole HTTP(S) et repli image)
+    const rawBgUrl = details.backdropUrl || details.posterUrl || '';
+    const safeBgUrl = /^https?:\/\//i.test(rawBgUrl)
+      ? rawBgUrl.replace(/['()\\]/g, (ch) => encodeURIComponent(ch))
+      : '';
+    dom.bannerPreview.style.backgroundImage = safeBgUrl ? `url('${safeBgUrl}')` : 'none';
+    dom.detailPoster.src = (details.posterUrl && /^https?:\/\//i.test(details.posterUrl))
+      ? details.posterUrl
+      : '../icons/icon-128.png';
 
     // Configuration des plateformes selon le type
     setupPlatformDropdown(isGame);
@@ -600,7 +629,20 @@ async function openDetailView(basicItem) {
 
     setRating('');
     dom.checkFavourite.checked = false;
-    dom.checkUseTemplate.checked = state.config.usePageTemplate !== false;
+    const activeMediaSchema = state.schema?.mediaTypes?.[basicItem.mediaType];
+    const mediaTemplateEnabled = activeMediaSchema?.usePageTemplate !== false;
+    dom.checkUseTemplate.checked = state.config.usePageTemplate !== false && mediaTemplateEnabled;
+
+    if (activeMediaSchema?.template && dom.templateDescription) {
+      const tplLabels = {
+        'simple-summary': 'Utilise le modèle "Résumé simple" (image & callout).',
+        'blank': 'Page vierge (uniquement les propriétés de la base).',
+        'custom': 'Utilise votre modèle personnalisé configuré dans les options avancées.'
+      };
+      if (tplLabels[activeMediaSchema.template]) {
+        dom.templateDescription.textContent = tplLabels[activeMediaSchema.template];
+      }
+    }
 
     // Adaptation dynamique du formulaire au schéma Notion actif
     adaptPopupFormToSchema(basicItem.mediaType, state.schema || DEFAULT_SCHEMA);
@@ -734,6 +776,8 @@ async function handleImportSubmit(e) {
       yearWatchId: dom.selectYearWatch.value || null,
       genreIds: Array.from(state.selectedGenreIds),
       casts: rawCasts,
+      summary: item.overview || '',
+      overview: item.overview || '',
       notes: dom.textNotes.value.trim(),
       posterUrl: item.posterUrl,
       backdropUrl: item.backdropUrl
@@ -743,7 +787,8 @@ async function handleImportSubmit(e) {
   const activeConfig = {
     ...state.config,
     useBackdropAsCover: preferBackdrop,
-    usePageTemplate: dom.checkUseTemplate.checked
+    usePageTemplate: dom.checkUseTemplate.checked,
+    usePageTemplateOverride: dom.checkUseTemplate.checked
   };
 
   dom.btnSubmitImport.disabled = true;
@@ -756,7 +801,9 @@ async function handleImportSubmit(e) {
 
     dom.importForm.style.display = 'none';
     dom.successCard.style.display = 'flex';
-    dom.linkOpenInNotion.href = result.url;
+    dom.linkOpenInNotion.href = (typeof result.url === 'string' && /^https?:\/\//i.test(result.url))
+      ? result.url
+      : '#';
   } catch (err) {
     showErrorAlert(`Erreur lors de l'ajout dans Notion: ${err.message}`);
     dom.btnSubmitImport.disabled = false;
@@ -783,19 +830,23 @@ function loadSettingsIntoForm() {
 // Paramètres : sauvegarde
 async function handleSaveSettings(e) {
   e.preventDefault();
+  const cleanOrDefault = (input, fallback) => {
+    const raw = input ? input.value.trim() : '';
+    return (raw ? formatDatabaseId(raw) : '') || fallback;
+  };
   const newConfig = {
     ...state.config,
     tmdbApiKey: dom.settingTmdbKey.value.trim() || DEFAULT_CONFIG.tmdbApiKey,
     notionApiKey: dom.settingNotionKey.value.trim() || DEFAULT_CONFIG.notionApiKey,
     gamesDbApiKey: dom.settingGamesDbKey.value.trim() || DEFAULT_CONFIG.gamesDbApiKey,
-    moviesDbId: dom.settingMoviesDb.value.trim() || DEFAULT_CONFIG.moviesDbId,
-    tvShowsDbId: dom.settingTvShowsDb.value.trim() || DEFAULT_CONFIG.tvShowsDbId,
-    gamesDbId: dom.settingGamesDb.value.trim() || DEFAULT_CONFIG.gamesDbId,
-    gamePlatformsDbId: (dom.settingGamePlatformsDb && dom.settingGamePlatformsDb.value.trim()) || DEFAULT_CONFIG.gamePlatformsDbId,
-    gameGenresDbId: (dom.settingGameGenresDb && dom.settingGameGenresDb.value.trim()) || DEFAULT_CONFIG.gameGenresDbId,
-    genresDbId: dom.settingGenresDb.value.trim() || DEFAULT_CONFIG.genresDbId,
-    platformsDbId: dom.settingPlatformsDb.value.trim() || DEFAULT_CONFIG.platformsDbId,
-    yearlyReviewDbId: dom.settingYearlyReviewDb.value.trim() || DEFAULT_CONFIG.yearlyReviewDbId
+    moviesDbId: cleanOrDefault(dom.settingMoviesDb, DEFAULT_CONFIG.moviesDbId),
+    tvShowsDbId: cleanOrDefault(dom.settingTvShowsDb, DEFAULT_CONFIG.tvShowsDbId),
+    gamesDbId: cleanOrDefault(dom.settingGamesDb, DEFAULT_CONFIG.gamesDbId),
+    gamePlatformsDbId: cleanOrDefault(dom.settingGamePlatformsDb, DEFAULT_CONFIG.gamePlatformsDbId),
+    gameGenresDbId: cleanOrDefault(dom.settingGameGenresDb, DEFAULT_CONFIG.gameGenresDbId),
+    genresDbId: cleanOrDefault(dom.settingGenresDb, DEFAULT_CONFIG.genresDbId),
+    platformsDbId: cleanOrDefault(dom.settingPlatformsDb, DEFAULT_CONFIG.platformsDbId),
+    yearlyReviewDbId: cleanOrDefault(dom.settingYearlyReviewDb, DEFAULT_CONFIG.yearlyReviewDbId)
   };
 
   const ok = await saveConfig(newConfig);
