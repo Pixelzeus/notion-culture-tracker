@@ -2666,4 +2666,179 @@ body {
   border-radius: 4px;
 }
 
+/* ==========================================================================
+   ONBOARDING WIZARD MODAL
+   ========================================================================== */
+
+.ob-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ob-overlay.hidden {
+  display: none;
+}
+
+.ob-modal {
+  width: 100%;
+  max-width: 620px;
+  background: #202020;
+  border: 1px solid #333333;
+  border-radius: 12px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.ob-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid #2f2f2f;
+}
+
+.ob-header h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  color: #ffffff;
+}
+
+.ob-header p {
+  margin: 0;
+  font-size: 13px;
+  color: #9b9b9b;
+}
+
+.ob-stepper {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px 22px;
+  background: #191919;
+  border-bottom: 1px solid #2f2f2f;
+}
+
+.ob-step-pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #262626;
+  color: #9b9b9b;
+  border: 1px solid #333333;
+}
+
+.ob-step-pill.active {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.45);
+}
+
+.ob-step-pill.done {
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.ob-body {
+  padding: 20px 22px;
+  min-height: 180px;
+}
+
+.ob-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #d4d4d4;
+}
+
+.ob-desc a,
+.ob-body .form-label a {
+  color: #60a5fa;
+  text-decoration: underline;
+}
+
+.ob-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.45;
+  border: 1px solid transparent;
+}
+
+.ob-banner-ok {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #a7f3d0;
+}
+
+.ob-banner-warn {
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
+  color: #fde68a;
+}
+
+.ob-banner-error {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+}
+
+.ob-match-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ob-match-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #191919;
+  border: 1px solid #2f2f2f;
+  font-size: 13px;
+  color: #e5e7eb;
+}
+
+.ob-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.ob-pill.ok {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+}
+
+.ob-pill.warn {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fcd34d;
+}
+
+.ob-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid #2f2f2f;
+  background: #191919;
+}
+
+
 

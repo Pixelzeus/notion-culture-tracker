@@ -169,3 +169,28 @@ if (api?.runtime?.onMessage) {
     }
   });
 }
+
+// 3. Cycle de vie d'installation & mise à jour (ouverture de l'assistant au premier lancement)
+if (api?.runtime?.onInstalled?.addListener) {
+  api.runtime.onInstalled.addListener((details) => {
+    try {
+      if (details?.reason === 'install') {
+        if (api.storage?.local?.set) {
+          Promise.resolve(api.storage.local.set({ onboardingPending: true })).catch(() => {});
+        }
+        if (api.tabs?.create && typeof api.runtime?.getURL === 'function') {
+          Promise.resolve(api.tabs.create({
+            url: api.runtime.getURL('options/options.html?onboarding=1'),
+            active: true
+          })).catch(() => {});
+        }
+      } else if (details?.reason === 'update') {
+        if (api.storage?.local?.set) {
+          Promise.resolve(api.storage.local.set({ migrationPending: true })).catch(() => {});
+        }
+      }
+    } catch (_) {
+      // Ne jamais faire crasher le service worker lors de l'événement onInstalled
+    }
+  });
+}

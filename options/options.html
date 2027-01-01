@@ -17,7 +17,10 @@
           <p>Personnalisez vos bases Notion, vos correspondances de colonnes et vos templates de page.</p>
         </div>
       </div>
-      <div class="header-actions">
+      <div class="header-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button type="button" id="btnOpenOnboarding" class="btn btn-secondary" title="Ouvrir l'assistant de configuration guidé">
+          <span>🚀</span> Assistant
+        </button>
         <button type="button" id="btnHeaderSave" class="btn btn-primary">
           <span>💾</span> Enregistrer
         </button>
@@ -61,13 +64,17 @@
             </p>
           </div>
         </div>
-        <div class="quick-detect-actions">
+        <div class="quick-detect-actions" style="display: flex; gap: 10px; flex-wrap: wrap;">
           <button type="button" id="btnAutoDetectAllDatabases" class="btn btn-primary btn-auto-detect">
             <span class="btn-icon">🔍</span> Détecter automatiquement toutes mes bases Notion
+          </button>
+          <button type="button" id="btnSyncLookupTables" class="btn btn-secondary" title="Interroger vos bases de relation Notion (Genres, Plateformes, Années) pour les utiliser dynamiquement">
+            <span class="btn-icon">🔄</span> Synchroniser les relations
           </button>
         </div>
       </div>
       <div id="autoDetectSummary" class="auto-detect-summary" style="display: none;"></div>
+      <div id="lookupSyncSummary" class="auto-detect-summary" style="display: none; margin-top: 10px;"></div>
     </section>
 
     <!-- Main Navigation Tabs -->
@@ -724,6 +731,89 @@
       </div>
     </div>
   </footer>
+
+  <!-- Onboarding Wizard Modal (4 steps) -->
+  <div id="onboardingOverlay" class="ob-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+    <div class="ob-modal">
+      <div class="ob-header">
+        <div>
+          <h2 id="obTitle">🚀 Configuration rapide de Culture Tracker</h2>
+          <p>Appairez votre espace Notion et vos sources médias en moins de 2 minutes.</p>
+        </div>
+        <button type="button" id="obBtnClose" class="btn btn-secondary" style="min-height: 34px; padding: 4px 10px;" aria-label="Fermer l'assistant">✕</button>
+      </div>
+
+      <div class="ob-stepper">
+        <span class="ob-step-pill active" data-step="1">1. Token Notion</span>
+        <span class="ob-step-pill" data-step="2">2. Bases</span>
+        <span class="ob-step-pill" data-step="3">3. Sync & Test</span>
+        <span class="ob-step-pill" data-step="4">4. Sources API</span>
+      </div>
+
+      <div class="ob-body">
+        <!-- Step 1 -->
+        <div class="ob-pane" data-step="1">
+          <p class="ob-desc">
+            Créez une intégration interne sur <a href="https://www.notion.so/profile/integrations" target="_blank" rel="noopener noreferrer">notion.so/profile/integrations</a> puis collez son token ci-dessous.
+          </p>
+          <div class="input-row">
+            <input type="password" id="obNotionToken" class="form-input" placeholder="ntn_... ou secret_...">
+            <button type="button" id="obBtnVerifyToken" class="btn btn-primary">🔑 Tester le token</button>
+          </div>
+          <div id="obTokenFeedback" class="ob-banner" style="display: none;"></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="ob-pane" data-step="2" style="display: none;">
+          <p class="ob-desc">
+            Dans Notion, ouvrez vos bases (Films, Séries, Jeux ou Base Unifiée), cliquez sur <strong>••• → Connexions</strong> et ajoutez <strong id="obBotNameHint">votre intégration</strong>.
+          </p>
+          <button type="button" id="obBtnDetectDbs" class="btn btn-primary" style="width: 100%; justify-content: center;">
+            🔍 Détecter mes bases Notion
+          </button>
+          <div id="obDetectFeedback" class="ob-banner" style="display: none;"></div>
+          <div id="obMatchedList" class="ob-match-list" style="display: none;"></div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="ob-pane" data-step="3" style="display: none;">
+          <p class="ob-desc">
+            Culture Tracker va lire vos bases de relation liées (Genres, Plateformes, Années — y compris <strong>2027+</strong>) et vérifier la compatibilité de chaque colonne sans créer de page.
+          </p>
+          <button type="button" id="obBtnSyncVerify" class="btn btn-primary" style="width: 100%; justify-content: center;">
+            🔄 Synchroniser les relations & vérifier
+          </button>
+          <div id="obSyncFeedback" class="ob-banner" style="display: none;"></div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="ob-pane" data-step="4" style="display: none;">
+          <p class="ob-desc">
+            Ajoutez vos clés gratuites pour les recherches de films/séries et de jeux vidéo (modifiables à tout moment).
+          </p>
+          <div class="form-group">
+            <label for="obTmdbKey" class="form-label">Clé API TMDb v3 (Films & Séries) — <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener noreferrer">obtenir gratuitement</a></label>
+            <input type="text" id="obTmdbKey" class="form-input" placeholder="Clé API TMDb v3 (optionnel)">
+          </div>
+          <div class="form-group">
+            <label for="obTgdbKey" class="form-label">Clé API TheGamesDB (Jeux rétro & multi-consoles) — <a href="https://forums.thegamesdb.net/" target="_blank" rel="noopener noreferrer">obtenir</a></label>
+            <input type="text" id="obTgdbKey" class="form-input" placeholder="Clé API TheGamesDB (optionnel)">
+          </div>
+          <button type="button" id="obBtnSteamOnly" class="btn btn-secondary" style="width: 100%; justify-content: center;">
+            🎮 Jeux via Steam uniquement (aucune clé requise)
+          </button>
+          <div id="obKeysFeedback" class="ob-banner" style="display: none;"></div>
+        </div>
+      </div>
+
+      <div class="ob-footer">
+        <button type="button" id="obBtnPrev" class="btn btn-secondary" style="display: none;">← Précédent</button>
+        <div style="flex: 1;"></div>
+        <button type="button" id="obBtnNext" class="btn btn-primary">Suivant →</button>
+        <button type="button" id="obBtnFinish" class="btn btn-primary" style="display: none;">✅ Terminer la configuration</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Notification Container -->
   <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>

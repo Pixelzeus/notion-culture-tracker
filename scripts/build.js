@@ -10,10 +10,10 @@
  * - Apple Safari (MV3 with service_worker, standard WebExtension format)
  *
  * Produces unpacked extension folders in dist/<browser>/ and release archives:
- * - dist/culture-tracker-v1.6.1-chrome.zip
- * - dist/culture-tracker-v1.6.1-firefox.zip
- * - dist/culture-tracker-v1.6.1-firefox.xpi
- * - dist/culture-tracker-v1.6.1-safari.zip
+ * - dist/culture-tracker-v1.7.0-chrome.zip
+ * - dist/culture-tracker-v1.7.0-firefox.zip
+ * - dist/culture-tracker-v1.7.0-firefox.xpi
+ * - dist/culture-tracker-v1.7.0-safari.zip
  *
  * Zero external npm runtime dependencies (uses Node.js built-ins: fs, path, zlib, crypto).
  */
@@ -168,7 +168,7 @@ export function getProjectVersion() {
       if (m.version) return m.version;
     } catch (_) {}
   }
-  return '1.6.1';
+  return '1.7.0';
 }
 
 /**
@@ -203,11 +203,16 @@ export function generateManifest(browser, baseManifest) {
       if (Array.isArray(manifest.permissions) && !manifest.permissions.includes('webRequestBlocking')) {
         manifest.permissions.push('webRequestBlocking');
       }
-      // Firefox requires gecko ID
+      // Firefox requires gecko ID + AMO data_collection_permissions
+      const baseGecko = manifest.browser_specific_settings?.gecko || {};
       manifest.browser_specific_settings = {
         gecko: {
-          id: manifest.browser_specific_settings?.gecko?.id || 'culture-tracker-notion@pixelzeus.local',
-          strict_min_version: manifest.browser_specific_settings?.gecko?.strict_min_version || '109.0'
+          ...baseGecko,
+          id: baseGecko.id || 'culture-tracker-notion@pixelzeus.local',
+          strict_min_version: baseGecko.strict_min_version || '109.0',
+          data_collection_permissions: baseGecko.data_collection_permissions || {
+            required: ['none']
+          }
         }
       };
       break;
@@ -386,6 +391,11 @@ export function buildAll(targets) {
   }
   const baseManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
+  // Consistency check: package.json version vs manifest.json version
+  if (baseManifest.version && baseManifest.version !== version) {
+    throw new Error(`Version mismatch: package.json (${version}) !== manifest.json (${baseManifest.version}). Align both before building.`);
+  }
+
   fs.mkdirSync(DIST_DIR, { recursive: true });
 
   const activeTargets = targets && targets.length > 0 ? targets : ['chrome', 'firefox', 'safari'];
@@ -407,6 +417,17 @@ export function buildAll(targets) {
       console.log(`      SHA-256: ${art.sha256}`);
     }
     console.log('');
+  }
+
+  // Write SHA256SUMS.txt for all produced archive artifacts
+  const checksumLines = [];
+  for (const r of results) {
+    for (const art of r.artifacts) {
+      checksumLines.push(`${art.sha256}  ${art.name}`);
+    }
+  }
+  if (checksumLines.length > 0) {
+    fs.writeFileSync(path.join(DIST_DIR, 'SHA256SUMS.txt'), checksumLines.join('\n') + '\n', 'utf8');
   }
 
   console.log('======================================================================');

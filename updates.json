@@ -1,0 +1,28 @@
+{
+  "addons": {
+    "culture-tracker-notion@pixelzeus.local": {
+      "updates": [
+        {
+          "version": "1.6.1",
+          "update_link": "https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.6.1/culture-tracker-v1.6.1-firefox.xpi",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "109.0"
+            }
+          },
+          "update_hash": "sha256:256102597e5e00e1194080ece1f00f921ed2d5568dde1746de9bd562d70fbe98"
+        },
+        {
+          "version": "1.7.0",
+          "update_link": "https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.7.0/culture-tracker-v1.7.0-firefox.xpi",
+          "applications": {
+            "gecko": {
+              "strict_min_version": "109.0"
+            }
+          },
+          "update_hash": "sha256:ae19cfa08f5790dde4f22875edc91cd43e25b38d295a8b1100df4e55863949f9"
+        }
+      ]
+    }
+  }
+}

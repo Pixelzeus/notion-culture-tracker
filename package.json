@@ -1,16 +1,19 @@
 {
   "name": "notion-culture-tracker",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Ajoutez rapidement vos films, séries et jeux vidéo dans votre espace Notion avec TMDb, TheGamesDB et Steam.",
   "type": "module",
   "scripts": {
-    "test": "node test/adapter.test.js && node test/browser-adapter.test.js",
+    "test": "node test/adapter.test.js && node test/browser-adapter.test.js && node test/lookup-sync.test.js",
     "test:e2e": "node test/e2e/e2e-runner.js",
+    "test:all": "npm run test:syntax && npm test && npm run test:e2e && node test/adversarial-runtime.test.js && node test/adversarial-gate2-probe.test.js && node test/adversarial-challenger2-m5.test.js && node test/challenger-gen3-adversarial.test.js",
     "test:syntax": "node -c background.js content/notion-inject.js popup/popup.js options/*.js services/*.js scripts/*.js",
+    "lint:firefox": "npx --yes web-ext lint --self-hosted --source-dir dist/firefox",
     "build": "node scripts/build.js",
     "build:chrome": "node scripts/build.js --browser=chrome",
     "build:firefox": "node scripts/build.js --browser=firefox",
     "build:safari": "node scripts/build.js --browser=safari",
+    "update:manifest": "node scripts/update-manifest.js",
     "release:publish": "node scripts/publish-release.js"
   },
   "repository": {

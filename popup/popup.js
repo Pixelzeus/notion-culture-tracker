@@ -25,11 +25,14 @@ import {
 import { browserAPI } from '../services/browser-adapter.js';
 import { DEFAULT_SCHEMA } from '../services/schema.default.js';
 import { runDryRunDiagnostic, formatDatabaseId } from '../services/schema-discovery.js';
+import { getCachedLookups } from '../services/lookup-sync.js';
+import { runMigrations } from '../services/migrations.js';
 
 // État de l'application
 const state = {
   config: null,
   schema: null,
+  lookups: null,
   activeFilter: 'all',
   currentSearchQuery: '',
   selectedItem: null,
@@ -181,6 +184,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  await runMigrations();
   state.config = await getConfig();
   try {
     const storageData = await browserAPI.storage.local.get('cultureTrackerSchema');
@@ -188,20 +192,51 @@ document.addEventListener('DOMContentLoaded', async () => {
   } catch (err) {
     state.schema = DEFAULT_SCHEMA;
   }
+  state.lookups = await getCachedLookups();
   setupYearDropdown();
   setupEventListeners();
   checkAndPromptHostPermissions();
+  renderFirstRunBannerIfNeeded();
 });
 
-// Configuration du dropdown Bilan Annuel
+function renderFirstRunBannerIfNeeded() {
+  if (!dom.resultsList) return;
+  if (state.config?.notionApiKey) return;
+  dom.resultsList.innerHTML = `
+    <div class="empty-state" style="gap: 12px;">
+      <span class="empty-emoji">🚀</span>
+      <p><strong>Bienvenue dans Culture Tracker !</strong><br>Connectez votre espace Notion en 4 étapes guidées pour commencer à importer vos films, séries et jeux.</p>
+      <button type="button" id="btnStartOnboardingFromPopup" class="btn-primary" style="min-height: 44px; padding: 10px 18px; width: auto;">
+        🚀 Configurer en 2 minutes
+      </button>
+    </div>`;
+  const btn = document.getElementById('btnStartOnboardingFromPopup');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      const url = browserAPI.runtime.getURL('options/options.html?onboarding=1');
+      if (browserAPI.tabs?.create) {
+        await browserAPI.tabs.create({ url, active: true });
+      } else {
+        window.open(url, '_blank');
+      }
+    });
+  }
+}
+
+// Configuration du dropdown Bilan Annuel (priorité aux années synchronisées dynamiquement)
 function setupYearDropdown() {
   dom.selectYearWatch.innerHTML = '<option value="">(Ne pas lier)</option>';
   const currentYear = new Date().getFullYear().toString();
-  Object.keys(NOTION_KNOWN_YEARS).forEach(year => {
+  const dynamicYears = state.lookups?.entries?.years;
+  const yearItems = (Array.isArray(dynamicYears) && dynamicYears.length > 0)
+    ? dynamicYears.map(e => ({ label: e.name, id: e.id })).sort((a, b) => b.label.localeCompare(a.label))
+    : Object.entries(NOTION_KNOWN_YEARS).map(([label, id]) => ({ label, id }));
+
+  yearItems.forEach(({ label, id }) => {
     const opt = document.createElement('option');
-    opt.value = NOTION_KNOWN_YEARS[year];
-    opt.textContent = `Année ${year}`;
-    if (year === currentYear) opt.selected = true;
+    opt.value = id;
+    opt.textContent = label.toLowerCase().startsWith('année') ? label : `Année ${label}`;
+    if (label.includes(currentYear)) opt.selected = true;
     dom.selectYearWatch.appendChild(opt);
   });
 }
@@ -209,7 +244,11 @@ function setupYearDropdown() {
 // Configuration dynamique du dropdown Plateformes selon le type de média
 function setupPlatformDropdown(isGame) {
   dom.selectPlatform.innerHTML = '<option value="">(Aucune)</option>';
-  const list = isGame ? NOTION_KNOWN_GAME_PLATFORMS : NOTION_KNOWN_PLATFORMS;
+  const dynamicKey = isGame ? 'gamePlatforms' : 'platforms';
+  const dynamicPlatforms = state.lookups?.entries?.[dynamicKey];
+  const list = (Array.isArray(dynamicPlatforms) && dynamicPlatforms.length > 0)
+    ? dynamicPlatforms.map(e => ({ id: e.id, name: e.name }))
+    : (isGame ? NOTION_KNOWN_GAME_PLATFORMS : NOTION_KNOWN_PLATFORMS);
   list.forEach(p => {
     const opt = document.createElement('option');
     opt.value = p.id;
@@ -664,14 +703,25 @@ async function openDetailView(basicItem) {
 // Rendu des tags de genres selon le mode (Jeux vs Films/Séries)
 function renderGenreTags(isGame = false) {
   dom.genresTagsList.innerHTML = '';
-  const sourceDict = isGame ? NOTION_KNOWN_GAME_GENRES : NOTION_KNOWN_GENRES;
+  const dynamicKey = isGame ? 'gameGenres' : 'genres';
+  const dynamicGenres = state.lookups?.entries?.[dynamicKey];
   const uniqueGenres = [];
   const seenIds = new Set();
 
-  for (const [name, id] of Object.entries(sourceDict)) {
-    if (!seenIds.has(id)) {
-      seenIds.add(id);
-      uniqueGenres.push({ name: capitalize(name), id });
+  if (Array.isArray(dynamicGenres) && dynamicGenres.length > 0) {
+    for (const g of dynamicGenres) {
+      if (g?.id && g?.name && !seenIds.has(g.id)) {
+        seenIds.add(g.id);
+        uniqueGenres.push({ name: g.name, id: g.id });
+      }
+    }
+  } else {
+    const sourceDict = isGame ? NOTION_KNOWN_GAME_GENRES : NOTION_KNOWN_GENRES;
+    for (const [name, id] of Object.entries(sourceDict)) {
+      if (!seenIds.has(id)) {
+        seenIds.add(id);
+        uniqueGenres.push({ name: capitalize(name), id });
+      }
     }
   }
 
@@ -725,6 +775,13 @@ async function handleImportSubmit(e) {
 
   let importPayload;
 
+  const selectedPlatformOption = dom.selectPlatform.options[dom.selectPlatform.selectedIndex];
+  const selectedPlatformName = (dom.selectPlatform.value && selectedPlatformOption) ? selectedPlatformOption.textContent.trim() : null;
+  const selectedYearOption = dom.selectYearWatch.options[dom.selectYearWatch.selectedIndex];
+  const selectedYearLabel = (dom.selectYearWatch.value && selectedYearOption)
+    ? selectedYearOption.textContent.replace(/^Année\s+/i, '').trim()
+    : null;
+
   if (isGame) {
     const starCount = state.selectedRating ? (state.selectedRating.match(/⭐/g) || []).length : 0;
     const gameRating = starCount > 0 ? (starCount === 1 ? '1 Star 💥 ' : `${starCount} Stars 💥 `) : null;
@@ -738,13 +795,17 @@ async function handleImportSubmit(e) {
       summary: gameSummaryText,
       storeUrl: item.storeUrl,
       releaseDate: item.releaseDate,
+      releasedYear: item.releasedYear,
       gameStatus: dom.selectGameStatus.value,
       gameRating,
       copy: dom.selectGameCopy.value,
       playerSupport: rawPlayerSupport,
       platformId: dom.selectPlatform.value || null,
+      platform: selectedPlatformName || item.gamePlatformName || null,
       genreIds: Array.from(state.selectedGenreIds),
+      genres: item.genres || [],
       yearWatchId: dom.selectYearWatch.value || null,
+      year: selectedYearLabel || item.releasedYear || null,
       isFavourite: dom.checkFavourite.checked,
       notes: dom.textNotes.value.trim(),
       posterUrl: item.posterUrl,
@@ -773,8 +834,11 @@ async function handleImportSubmit(e) {
       totalEp: !isMovie ? parseInt(dom.inputTotalEp.value, 10) || 0 : null,
       currentEp: !isMovie ? parseInt(dom.inputCurrentEp.value, 10) || 0 : null,
       platformId: dom.selectPlatform.value || null,
+      platform: selectedPlatformName || null,
       yearWatchId: dom.selectYearWatch.value || null,
+      year: selectedYearLabel || item.releasedYear || null,
       genreIds: Array.from(state.selectedGenreIds),
+      genres: item.genres || [],
       casts: rawCasts,
       summary: item.overview || '',
       overview: item.overview || '',

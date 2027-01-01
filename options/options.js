@@ -3,7 +3,10 @@
 import { browserAPI } from '../services/browser-adapter.js';
 import { getConfig, saveConfig, DEFAULT_CONFIG } from '../services/config.js';
 import { DEFAULT_SCHEMA, validateSchema } from '../services/schema.default.js';
-import { inspectDatabase, generateSchemaRecommendation, formatDatabaseId, runDryRunDiagnostic, listSharedDatabases } from '../services/schema-discovery.js';
+import { inspectDatabase, generateSchemaRecommendation, formatDatabaseId, runDryRunDiagnostic, listSharedDatabases, autoMatchDatabases } from '../services/schema-discovery.js';
+import { syncLookupTablesForSchema, getCachedLookups } from '../services/lookup-sync.js';
+import { initOnboardingWizard, openOnboardingWizard } from './onboarding.js';
+import { runMigrations } from '../services/migrations.js';
 import { DECLARATIVE_PRESETS, resolveVariables } from '../services/template-engine.js';
 
 // Schema logical fields definition per media type
@@ -70,6 +73,13 @@ async function init() {
   setupEventListeners();
   await loadState();
   renderAll();
+  initOnboardingWizard({
+    onComplete: async () => {
+      await loadState();
+      renderAll();
+      showToast('Configuration terminée ! Vous êtes prêt à importer dans Notion.', 'success');
+    }
+  });
 }
 
 if (document.readyState === 'loading') {
@@ -97,9 +107,12 @@ function cacheDomElements() {
   dom.modeCardUnified = document.getElementById('modeCardUnified');
   dom.unifiedDbConfigCard = document.getElementById('unifiedDbConfigCard');
 
-  // Quick Setup / Auto-Detection
+  // Quick Setup / Auto-Detection & Relation Sync
   dom.btnAutoDetectAllDatabases = document.getElementById('btnAutoDetectAllDatabases');
   dom.autoDetectSummary = document.getElementById('autoDetectSummary');
+  dom.btnSyncLookupTables = document.getElementById('btnSyncLookupTables');
+  dom.lookupSyncSummary = document.getElementById('lookupSyncSummary');
+  dom.btnOpenOnboarding = document.getElementById('btnOpenOnboarding');
 
   // Dual-mode database dropdowns, badges & status chips
   dom.dbSelects = {
@@ -239,9 +252,21 @@ function setupEventListeners() {
     dom.modeCardUnified.addEventListener('click', () => setDatabaseMode('unified'));
   }
 
-  // Quick Setup: Auto-Detect All Databases
+  // Quick Setup: Auto-Detect All Databases, Sync Lookups & Onboarding
   if (dom.btnAutoDetectAllDatabases) {
     dom.btnAutoDetectAllDatabases.addEventListener('click', () => handleAutoDetectAllDatabases());
+  }
+  if (dom.btnSyncLookupTables) {
+    dom.btnSyncLookupTables.addEventListener('click', () => handleSyncLookupTables());
+  }
+  if (dom.btnOpenOnboarding) {
+    dom.btnOpenOnboarding.addEventListener('click', () => openOnboardingWizard({
+      onComplete: async () => {
+        await loadState();
+        renderAll();
+        showToast('Configuration mise à jour !', 'success');
+      }
+    }));
   }
 
   // Dual-Mode Database Dropdowns Selection Handlers
@@ -496,6 +521,7 @@ function setupEventListeners() {
 
 // State Loading & Initialization
 async function loadState() {
+  await runMigrations();
   state.config = await getConfig();
 
   // Load active schema from browser.storage.local
@@ -581,6 +607,16 @@ async function loadState() {
     }
   } catch (err) {
     console.warn('Erreur lecture bases détectées stockées:', err);
+  }
+
+  // Load cached lookup sync summary if available
+  try {
+    const cachedLookups = await getCachedLookups();
+    if (cachedLookups?.summary) {
+      renderLookupSyncSummary(cachedLookups);
+    }
+  } catch (err) {
+    console.warn('Erreur lecture lookups stockés:', err);
   }
 }
 
@@ -814,9 +850,10 @@ function populateDatabaseDropdowns(databases) {
  */
 async function autoAssignDatabases(databases) {
   const isUnified = state.schema?.databaseMode === 'unified';
+  const matchedMap = autoMatchDatabases(databases);
 
   if (isUnified) {
-    const unifiedMatched = databases.find(db => /culture|tracker|media|collection/i.test(db.title)) || (databases.length === 1 ? databases[0] : null);
+    const unifiedMatched = matchedMap.unified || (databases.length === 1 ? databases[0] : null);
     if (unifiedMatched) {
       if (dom.dbSelects?.unified) {
         dom.dbSelects.unified.value = unifiedMatched.cleanId;
@@ -832,20 +869,10 @@ async function autoAssignDatabases(databases) {
     return;
   }
 
-  // Distinct mode
-  const patterns = {
-    movie: /movie|film/i,
-    tv: /tv|show|s[eé]rie/i,
-    game: /game|jeu/i
-  };
-
-  const assigned = [];
-
+  // Distinct mode (scoring multi-critères titre + colonnes)
   for (const media of ['movie', 'tv', 'game']) {
-    const pattern = patterns[media];
-    const matched = databases.find(db => pattern.test(db.title));
+    const matched = matchedMap[media];
     if (matched) {
-      assigned.push({ media, db: matched });
       if (dom.dbSelects?.[media]) {
         dom.dbSelects[media].value = matched.cleanId;
       }
@@ -872,7 +899,7 @@ async function autoAssignDatabases(databases) {
   }
 
   // Pre-fill unified select in background if matching
-  const unifiedMatched = databases.find(db => /culture|tracker|media|collection/i.test(db.title));
+  const unifiedMatched = matchedMap.unified;
   if (unifiedMatched && dom.dbSelects?.unified) {
     dom.dbSelects.unified.value = unifiedMatched.cleanId;
     if (dom.unifiedDbIdInput && !dom.unifiedDbIdInput.value) {
@@ -953,6 +980,64 @@ async function handleAutoDetectAllDatabases() {
     showToast(`Erreur détection : ${err.message}`, 'error');
   } finally {
     setButtonLoading(btn, false, '🔍 Détecter automatiquement toutes mes bases Notion');
+  }
+}
+
+function renderLookupSyncSummary(payload) {
+  const box = dom.lookupSyncSummary;
+  if (!box || !payload?.summary) return;
+  const { syncedTables = [], totalEntries = 0, missingShares = [], warnings = [] } = payload.summary;
+  const timeLabel = payload.updatedAt ? new Date(payload.updatedAt).toLocaleString('fr-FR') : '';
+
+  box.style.display = 'block';
+  if (missingShares.length > 0) {
+    box.className = 'auto-detect-summary empty';
+    box.innerHTML = `
+      <div class="auto-detect-summary-header" style="color: var(--warning);">
+        <span>⚠️ ${totalEntries} entrée(s) synchronisée(s) (${syncedTables.length} table(s)) — partage Notion manquant :</span>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-secondary); margin: 4px 0 0;">
+        Partagez ces bases de relation via <strong>••• → Connexions</strong> : ${missingShares.map(m => `<code>${escapeHtml(m.table)}</code> (${escapeHtml(m.databaseId)})`).join(', ')}.
+      </p>
+    `;
+  } else {
+    box.className = 'auto-detect-summary success';
+    box.innerHTML = `
+      <div class="auto-detect-summary-header">
+        <span>✅ Relations synchronisées : <strong>${totalEntries}</strong> entrée(s) (${syncedTables.map(t => `<code>${escapeHtml(t)}</code>`).join(', ') || 'aucune relation requise'})</span>
+        ${timeLabel ? `<span style="font-size: 11.5px; color: var(--text-secondary);">${escapeHtml(timeLabel)}</span>` : ''}
+      </div>
+      ${warnings.length > 0 ? `<p style="font-size: 12px; color: var(--warning); margin: 4px 0 0;">${warnings.map(w => escapeHtml(w)).join(' · ')}</p>` : ''}
+    `;
+  }
+}
+
+async function handleSyncLookupTables() {
+  const apiKey = dom.notionApiKeyInput?.value?.trim() || state.config?.notionApiKey || '';
+  if (!apiKey) {
+    showToast('Veuillez renseigner votre clé API Notion ci-dessus.', 'error');
+    dom.notionApiKeyInput?.focus();
+    return;
+  }
+
+  const btn = dom.btnSyncLookupTables;
+  setButtonLoading(btn, true, '⏳ Synchronisation...');
+  try {
+    const payload = await syncLookupTablesForSchema(state.schema, apiKey, {
+      discoveredDbs: state.discoveredDbs,
+      fallbackConfig: state.config || {}
+    });
+    renderLookupSyncSummary(payload);
+    if (payload.summary.missingShares.length > 0) {
+      showToast(`Sync partielle : ${payload.summary.missingShares.length} base(s) de relation à partager dans Notion.`, 'warning');
+    } else {
+      showToast(`${payload.summary.totalEntries} entrée(s) de relation synchronisée(s) !`, 'success');
+    }
+  } catch (err) {
+    console.error('Erreur synchronisation relations Notion:', err);
+    showToast(`Erreur sync relations : ${err.message}`, 'error');
+  } finally {
+    setButtonLoading(btn, false, '🔄 Synchroniser les relations');
   }
 }
 

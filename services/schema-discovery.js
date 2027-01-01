@@ -1,11 +1,10 @@
 // Service d'auto-découverte et d'inspection du schéma Notion
 // Permet à un agent IA ou à l'utilisateur d'analyser la structure d'une base Notion en temps réel.
 
-import { safeFetch } from './fetch-proxy.js';
 import { normalizeKey } from './notion-adapter.js';
+import { NOTION_API_URL, buildNotionHeaders, notionFetchWithRetry, verifyNotionToken } from './notion-http.js';
 
-const NOTION_API_URL = 'https://api.notion.com/v1';
-const NOTION_VERSION = '2022-06-28';
+export { verifyNotionToken };
 
 /**
  * Nettoie et formate un ID de base Notion (avec ou sans tirets, URL complète ou query params)
@@ -62,14 +61,12 @@ export async function listSharedDatabases(apiKey, options = {}) {
     throw new Error('Clé API Notion manquante.');
   }
 
-  const fetcher = options.fetchFn || safeFetch;
+  const fetcher = options.fetchFn
+    ? (u, o) => options.fetchFn(u, o)
+    : (u, o) => notionFetchWithRetry(u, o);
   const res = await fetcher(`${NOTION_API_URL}/search`, {
     method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey.trim()}`,
-      'Notion-Version': NOTION_VERSION,
-      'Content-Type': 'application/json'
-    },
+    headers: buildNotionHeaders(apiKey),
     body: JSON.stringify({
       filter: {
         value: 'database',
@@ -114,12 +111,24 @@ export async function listSharedDatabases(apiKey, options = {}) {
         plainTextTitle = item.title.trim();
       }
 
+      const propertyNames = item.properties && typeof item.properties === 'object'
+        ? Object.keys(item.properties)
+        : [];
+      const propertyTypes = {};
+      if (item.properties && typeof item.properties === 'object') {
+        for (const [pName, pDef] of Object.entries(item.properties)) {
+          if (pDef && pDef.type) propertyTypes[pName] = pDef.type;
+        }
+      }
+
       return {
         id: item.id,
         cleanId: formatDatabaseId(item.id),
         title: plainTextTitle || 'Base sans titre',
         icon,
-        url: item.url || (item.id ? `https://www.notion.so/${formatDatabaseId(item.id).replace(/-/g, '')}` : '')
+        url: item.url || (item.id ? `https://www.notion.so/${formatDatabaseId(item.id).replace(/-/g, '')}` : ''),
+        propertyNames,
+        propertyTypes
       };
     });
 }
@@ -135,17 +144,19 @@ export async function inspectDatabase(databaseId, apiKey) {
   if (!apiKey) throw new Error('Clé API Notion manquante.');
 
   const dbId = formatDatabaseId(databaseId);
-  const res = await safeFetch(`${NOTION_API_URL}/databases/${dbId}`, {
+  const res = await notionFetchWithRetry(`${NOTION_API_URL}/databases/${dbId}`, {
     method: 'GET',
-    headers: {
-      'Authorization': `Bearer ${apiKey.trim()}`,
-      'Notion-Version': NOTION_VERSION,
-      'Content-Type': 'application/json'
-    }
+    headers: buildNotionHeaders(apiKey)
   });
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ message: res.statusText }));
+    if (res.status === 401) {
+      throw new Error('Clé API Notion invalide (401). Vérifiez votre token d\'intégration.');
+    }
+    if (res.status === 404) {
+      throw new Error(`Base introuvable ou non partagée (404). Dans Notion, ouvrez la base → "•••" → Connexions → ajoutez votre intégration.`);
+    }
     throw new Error(`Échec inspection Notion (${res.status}): ${err.message || 'Vérifiez l\'ID de la base et son partage avec l\'intégration.'}`);
   }
 
@@ -192,6 +203,7 @@ export function generateSchemaRecommendation(dbMetadata, mediaType = 'game') {
 
   const detectedProps = dbMetadata.properties;
   const recommendedProps = {};
+  const warnings = [];
 
   // Dictionnaire de correspondances heuristiques courantes
   const patterns = {
@@ -216,8 +228,12 @@ export function generateSchemaRecommendation(dbMetadata, mediaType = 'game') {
         recommendedProps[fieldName] = {
           notionName: propName,
           type: propDef.type,
-          optionsAvailable: propDef.options ? propDef.options.map(o => o.name) : undefined
+          optionsAvailable: propDef.options ? propDef.options.map(o => o.name) : undefined,
+          relationDatabaseId: propDef.relationDatabaseId
         };
+        if (fieldName === 'genres' && propDef.type === 'select') {
+          warnings.push(`La colonne "${propName}" est de type "select" (un seul genre possible). Passez-la en "multi_select" ou "relation" pour stocker plusieurs genres.`);
+        }
         break;
       }
     }
@@ -227,8 +243,96 @@ export function generateSchemaRecommendation(dbMetadata, mediaType = 'game') {
     databaseId: dbMetadata.id,
     databaseTitle: dbMetadata.title,
     mediaType,
-    recommendedProperties: recommendedProps
+    recommendedProperties: recommendedProps,
+    warnings
   };
+}
+
+/**
+ * Calcule un score de correspondance multi-critères (titre + colonnes + types)
+ * entre une base Notion découverte et un type de média ('movie' | 'tv' | 'game' | 'unified').
+ * @param {{ title?: string, propertyNames?: string[], propertyTypes?: Record<string, string>, properties?: Record<string, any> }} db
+ * @param {'movie' | 'tv' | 'game' | 'unified'} mediaType
+ * @returns {number}
+ */
+export function scoreDatabaseForMedia(db, mediaType) {
+  if (!db) return 0;
+  const titleNorm = normalizeKey(db.title || '');
+  const propNames = Array.isArray(db.propertyNames)
+    ? db.propertyNames
+    : (db.properties ? Object.keys(db.properties) : []);
+  const propNorms = propNames.map(normalizeKey);
+  const hasProp = (regex) => propNorms.some(p => regex.test(p));
+
+  let score = 0;
+
+  if (mediaType === 'movie') {
+    if (/movie|film|cinema|cine\b/.test(titleNorm)) score += 60;
+    if (/watch\s*status|statut.*vision/.test(propNorms.join(' | '))) score += 15;
+    if (hasProp(/cast|acteur|realisateur|director/)) score += 12;
+    if (hasProp(/release|sortie/)) score += 6;
+    if (hasProp(/episode|saison|season/)) score -= 25;
+    if (hasProp(/player|console|walkthrough|dlc|copy/)) score -= 30;
+  } else if (mediaType === 'tv') {
+    if (/\btv\b|show|serie|anime|drama/.test(titleNorm)) score += 60;
+    if (hasProp(/episode|ep\b|saison|season/)) score += 30;
+    if (/watch\s*status/.test(propNorms.join(' | '))) score += 10;
+    if (hasProp(/player|console|walkthrough|dlc/)) score -= 30;
+  } else if (mediaType === 'game') {
+    if (/game|jeu|jeux|gaming|videogame/.test(titleNorm)) score += 60;
+    if (hasProp(/player\s*support|joueurs|game\s*platform|game\s*status|copy|console/)) score += 25;
+    if (hasProp(/episode|saison|season/)) score -= 25;
+    if (hasProp(/cast|acteur/)) score -= 15;
+  } else if (mediaType === 'unified') {
+    if (/culture|tracker|media|collection|library|bibliotheque/.test(titleNorm)) score += 50;
+    if (hasProp(/^type$|^categorie$|^category$|^media$/)) score += 25;
+    if (hasProp(/episode/) && hasProp(/player|console|game/)) score += 25;
+  }
+
+  // Bonus de cohérence générale (base de contenu plutôt qu'une table de lookup simple)
+  if (propNames.length >= 4) score += 5;
+  if (propNames.length <= 2) score -= 20;
+
+  return score;
+}
+
+/**
+ * Associe automatiquement les bases découvertes aux rôles movie/tv/game/unified selon leur score.
+ * @param {Array<Object>} databases
+ * @returns {{ movie: Object|null, tv: Object|null, game: Object|null, unified: Object|null, scores: Record<string, Record<string, number>> }}
+ */
+export function autoMatchDatabases(databases = []) {
+  const result = {
+    movie: null,
+    tv: null,
+    game: null,
+    unified: null,
+    scores: {}
+  };
+  if (!Array.isArray(databases) || databases.length === 0) return result;
+
+  const roles = ['movie', 'tv', 'game', 'unified'];
+  for (const role of roles) {
+    result.scores[role] = {};
+    let bestDb = null;
+    let bestScore = 0;
+
+    for (const db of databases) {
+      const s = scoreDatabaseForMedia(db, role);
+      result.scores[role][db.cleanId || db.id] = s;
+      if (s > bestScore) {
+        bestScore = s;
+        bestDb = db;
+      }
+    }
+
+    // Seuil minimal pour éviter les faux positifs sur une table de genres/plateformes
+    if (bestDb && bestScore >= 25) {
+      result[role] = bestDb;
+    }
+  }
+
+  return result;
 }
 
 /**

@@ -84,17 +84,31 @@ export function buildNotionProperties(itemData, mediaSchema, lookupTables = {}) 
         break;
       }
 
-      case 'select':
-        properties[notionName] = {
-          select: { name: String(rawVal).slice(0, 100) }
-        };
+      case 'select': {
+        const firstVal = Array.isArray(rawVal)
+          ? rawVal.find(v => v !== undefined && v !== null && String(v).trim().length > 0)
+          : rawVal;
+        const cleanName = (firstVal !== undefined && firstVal !== null)
+          ? String(firstVal).replace(/,/g, ' ').trim().slice(0, 100)
+          : '';
+        if (cleanName) {
+          properties[notionName] = { select: { name: cleanName } };
+        }
         break;
+      }
 
-      case 'status':
-        properties[notionName] = {
-          status: { name: String(rawVal).slice(0, 100) }
-        };
+      case 'status': {
+        const firstVal = Array.isArray(rawVal)
+          ? rawVal.find(v => v !== undefined && v !== null && String(v).trim().length > 0)
+          : rawVal;
+        const cleanName = (firstVal !== undefined && firstVal !== null)
+          ? String(firstVal).replace(/,/g, ' ').trim().slice(0, 100)
+          : '';
+        if (cleanName) {
+          properties[notionName] = { status: { name: cleanName } };
+        }
         break;
+      }
 
       case 'multi_select': {
         const items = Array.isArray(rawVal) ? rawVal : [rawVal];
@@ -125,11 +139,17 @@ export function buildNotionProperties(itemData, mediaSchema, lookupTables = {}) 
         break;
       }
 
-      case 'rich_text':
-        properties[notionName] = {
-          rich_text: [{ text: { content: String(rawVal).slice(0, 2000) } }]
-        };
+      case 'rich_text': {
+        const textVal = Array.isArray(rawVal)
+          ? rawVal.filter(v => v !== undefined && v !== null && String(v).trim()).join(', ')
+          : String(rawVal);
+        if (textVal) {
+          properties[notionName] = {
+            rich_text: [{ text: { content: textVal.slice(0, 2000) } }]
+          };
+        }
         break;
+      }
 
       case 'url':
         if (typeof rawVal === 'string' && /^https?:\/\//i.test(rawVal.trim())) {

@@ -746,6 +746,113 @@ assert(strictProps.Title.title[0].text.content.length === 2000, 'title tronqué 
 assert(!strictProps['Release Date'], 'date malformée (2025foo) ignorée');
 assert(!strictProps.URL, 'URL non-HTTP (javascript:) ignorée');
 
+// 15. Regression test: select/status/multi_select with arrays & UUID->label conversion
+console.log('\n🧪 15. Regression: select/status arrays & non-relation UUID resolution');
+const selectArrayProps = buildNotionProperties(
+  {
+    title: 'Test Movie',
+    genres: ['Comedy', 'Drama', 'Crime'],
+    status: ['To Watch, Soon', 'Other'],
+    notes: ['Note 1', 'Note 2']
+  },
+  {
+    properties: {
+      title: { notionName: 'Title', type: 'title' },
+      genres: { notionName: 'Genres', type: 'select' },
+      status: { notionName: 'Status', type: 'status' },
+      notes: { notionName: 'Notes', type: 'rich_text' }
+    }
+  }
+);
+assert(selectArrayProps.Genres.select.name === 'Comedy', 'select prend le premier élément d\'un tableau sans virgule');
+assert(!selectArrayProps.Genres.select.name.includes(','), 'select ne contient jamais de virgule');
+assert(selectArrayProps.Status.status.name === 'To Watch  Soon', 'status supprime les virgules');
+assert(selectArrayProps.Notes.rich_text[0].text.content === 'Note 1, Note 2', 'rich_text joint un tableau proprement');
+
+// Verify createMediaPage converts UUIDs -> labels when genres/platform/year are select/multi_select
+const originalFetch = globalThis.fetch;
+let sentNotionBody = null;
+globalThis.fetch = async (url, opts) => {
+  sentNotionBody = JSON.parse(opts.body);
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ id: '00000000-0000-0000-0000-000000000001', url: 'https://www.notion.so/test-page' })
+  };
+};
+try {
+  const { createMediaPage } = await import('../services/notion.js');
+  await createMediaPage(
+    {
+      isMovie: true,
+      title: 'Regression Film',
+      genreIds: [
+        '312aec4b-87d9-8144-95c8-c75bac81acdf', // Comedy
+        '312aec4b-87d9-81ee-91f2-f21489904030', // Drama
+        '312aec4b-87d9-8194-ba77-cedee34e8da2'  // Crime
+      ],
+      platformId: '312aec4b-87d9-818f-b45f-cc5428181bce', // Netflix
+      yearWatchId: '312aec4b-87d9-8135-bd16-d2b5f1fd2f6a' // 2026
+    },
+    {
+      notionApiKey: 'secret_test_key',
+      moviesDbId: '312aec4b87d98111b530d4af0c22d898',
+      schema: {
+        databaseMode: 'distinct',
+        mediaTypes: {
+          movie: {
+            databaseId: '312aec4b87d98111b530d4af0c22d898',
+            usePageTemplate: false,
+            properties: {
+              title: { notionName: 'Title', type: 'title' },
+              genres: { notionName: 'Genres', type: 'select' },
+              platform: { notionName: 'Platform', type: 'select' },
+              year: { notionName: 'Year', type: 'select' }
+            }
+          }
+        }
+      }
+    }
+  );
+  assert(sentNotionBody?.properties?.Genres?.select?.name === 'Comedy', 'createMediaPage convertit UUIDs genres en libellé select sans virgule');
+  assert(sentNotionBody?.properties?.Platform?.select?.name === 'Netflix', 'createMediaPage convertit UUID platform en nom Netflix');
+  assert(sentNotionBody?.properties?.Year?.select?.name === '2026', 'createMediaPage convertit UUID year en année 2026');
+
+  // Also test multi_select genres
+  await createMediaPage(
+    {
+      isMovie: true,
+      title: 'Regression Film MS',
+      genreIds: [
+        '312aec4b-87d9-8144-95c8-c75bac81acdf',
+        '312aec4b-87d9-81ee-91f2-f21489904030',
+        '312aec4b-87d9-8194-ba77-cedee34e8da2'
+      ]
+    },
+    {
+      notionApiKey: 'secret_test_key',
+      moviesDbId: '312aec4b87d98111b530d4af0c22d898',
+      schema: {
+        databaseMode: 'distinct',
+        mediaTypes: {
+          movie: {
+            databaseId: '312aec4b87d98111b530d4af0c22d898',
+            usePageTemplate: false,
+            properties: {
+              title: { notionName: 'Title', type: 'title' },
+              genres: { notionName: 'Genres', type: 'multi_select' }
+            }
+          }
+        }
+      }
+    }
+  );
+  const msNames = (sentNotionBody?.properties?.Genres?.multi_select || []).map(x => x.name);
+  assert(msNames.length === 3 && msNames[0] === 'Comedy' && msNames[1] === 'Drama' && msNames[2] === 'Crime', 'createMediaPage convertit UUIDs genres en noms lisibles pour multi_select');
+} finally {
+  globalThis.fetch = originalFetch;
+}
+
 console.log(`\n========================================`);
 console.log(`RÉSULTAT GLOBAL: ${passed} PASSÉS, ${failed} ÉCHECS`);
 if (failed > 0) {
