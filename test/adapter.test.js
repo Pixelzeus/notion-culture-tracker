@@ -187,7 +187,7 @@ const mockMetadata = {
     properties: {
       'Title': { type: 'title' },
       'Release Date': { type: 'date' },
-      'Rating': { type: 'number' },
+      'Rating': { type: 'select' },
       'Watch Status': { type: 'select' },
       'Genres': { type: 'relation' },
       'Platforms': { type: 'relation' },
@@ -201,7 +201,7 @@ const mockMetadata = {
       'Title': { type: 'title' },
       'Release Date': { type: 'date' },
       'Total Episodes': { type: 'number' },
-      'Rating': { type: 'number' },
+      'Rating': { type: 'select' },
       'Watch Status': { type: 'select' },
       'Genres': { type: 'relation' },
       'Platforms': { type: 'relation' },
@@ -216,8 +216,8 @@ const mockMetadata = {
       'Game Platform': { type: 'relation' },
       'Genres': { type: 'relation' },
       'Game Status': { type: 'select' },
-      'Overall Rating': { type: 'number' },
-      'Player Support': { type: 'select' },
+      'Overall Rating': { type: 'select' },
+      'Player Support': { type: 'multi_select' },
       'Copy': { type: 'select' },
       'Year Played': { type: 'relation' }
     }

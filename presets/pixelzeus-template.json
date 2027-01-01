@@ -20,7 +20,7 @@
       "properties": {
         "title": { "notionName": "Title", "type": "title" },
         "releaseDate": { "notionName": "Release Date", "type": "date" },
-        "rating": { "notionName": "Rating", "type": "number" },
+        "rating": { "notionName": "Rating", "type": "select" },
         "status": { "notionName": "Watch Status", "type": "select", "defaultValue": "🔵 To Watch" },
         "genres": { "notionName": "Genres", "type": "relation", "lookupTable": "genres" },
         "platform": { "notionName": "Platforms", "type": "relation", "lookupTable": "platforms" },
@@ -36,7 +36,7 @@
         "title": { "notionName": "Title", "type": "title" },
         "releaseDate": { "notionName": "Release Date", "type": "date" },
         "totalEp": { "notionName": "Total Episodes", "type": "number" },
-        "rating": { "notionName": "Rating", "type": "number" },
+        "rating": { "notionName": "Rating", "type": "select" },
         "status": { "notionName": "Watch Status", "type": "select", "defaultValue": "🔵 To Watch" },
         "genres": { "notionName": "Genres", "type": "relation", "lookupTable": "genres" },
         "platform": { "notionName": "Platforms", "type": "relation", "lookupTable": "platforms" },
@@ -52,10 +52,10 @@
         "title": { "notionName": "Title", "type": "title" },
         "platform": { "notionName": "Game Platform", "type": "relation", "lookupTable": "gamePlatforms" },
         "genres": { "notionName": "Genres", "type": "relation", "lookupTable": "gameGenres" },
-        "status": { "notionName": "Game Status", "type": "select", "defaultValue": "🔵 Backlog" },
-        "rating": { "notionName": "Overall Rating", "type": "number" },
-        "playerSupport": { "notionName": "Player Support", "type": "select" },
-        "copy": { "notionName": "Copy", "type": "select", "defaultValue": "Digital" },
+        "status": { "notionName": "Game Status", "type": "select", "defaultValue": "Want To Play" },
+        "rating": { "notionName": "Overall Rating", "type": "select" },
+        "playerSupport": { "notionName": "Player Support", "type": "multi_select" },
+        "copy": { "notionName": "Copy", "type": "select", "defaultValue": "Digital Copy" },
         "year": { "notionName": "Year Played", "type": "relation", "lookupTable": "years" }
       }
     }

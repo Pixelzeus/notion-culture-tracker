@@ -33,14 +33,14 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT_DIR, 'dist');
 
 export const DEFAULT_REPO = 'Pixelzeus/notion-culture-tracker';
-export const DEFAULT_TAG = 'v1.7.0';
-export const RELEASE_TITLE = 'Culture Tracker v1.7.0 — Onboarding, Sync Relations & Signature Firefox/Zen';
+export const DEFAULT_TAG = 'v1.7.1';
+export const RELEASE_TITLE = 'Culture Tracker v1.7.1 — Onboarding, Sync Relations & Signature Firefox/Zen';
 
 export const TARGET_ASSETS = [
-  { name: 'culture-tracker-v1.7.0-chrome.zip', type: 'application/zip' },
-  { name: 'culture-tracker-v1.7.0-firefox.xpi', type: 'application/x-xpinstall' },
-  { name: 'culture-tracker-v1.7.0-firefox.zip', type: 'application/zip' },
-  { name: 'culture-tracker-v1.7.0-safari.zip', type: 'application/zip' }
+  { name: 'culture-tracker-v1.7.1-chrome.zip', type: 'application/zip' },
+  { name: 'culture-tracker-v1.7.1-firefox.xpi', type: 'application/x-xpinstall' },
+  { name: 'culture-tracker-v1.7.1-firefox.zip', type: 'application/zip' },
+  { name: 'culture-tracker-v1.7.1-safari.zip', type: 'application/zip' }
 ];
 
 /**
@@ -564,7 +564,7 @@ export async function runCLI() {
       console.log('  --dry-run          Simulate publication without modifying GitHub release');
       console.log('  --token=<token>    Specify GitHub Personal Access Token (defaults to env or git remote)');
       console.log('  --repo=<user/repo> GitHub repository (defaults to Pixelzeus/notion-culture-tracker)');
-      console.log('  --tag=<tag>        Release tag to target (defaults to v1.7.0)');
+      console.log('  --tag=<tag>        Release tag to target (defaults to v1.7.1)');
       console.log('  --help, -h         Show this help message');
       process.exit(0);
     }

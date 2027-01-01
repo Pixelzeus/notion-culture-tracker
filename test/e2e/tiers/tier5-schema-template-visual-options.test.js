@@ -763,15 +763,15 @@ export function registerTier5Tests() {
       properties: {
         'Title': { id: 't1', type: 'title' },
         'Release Date': { id: 't2', type: 'date' },
-        'Rating': { id: 't3', type: 'number' },
+        'Rating': { id: 't3', type: 'select' },
         'Watch Status': { id: 't4', type: 'select' },
         'Genres': { id: 't5', type: 'relation', lookupTable: 'genres' },
         'Platforms': { id: 't6', type: 'relation', lookupTable: 'platforms' },
         'Year Watched': { id: 't7', type: 'relation', lookupTable: 'years' },
         'Game Platform': { id: 't8', type: 'relation', lookupTable: 'gamePlatforms' },
         'Game Status': { id: 't9', type: 'select' },
-        'Overall Rating': { id: 't10', type: 'number' },
-        'Player Support': { id: 't11', type: 'select' },
+        'Overall Rating': { id: 't10', type: 'select' },
+        'Player Support': { id: 't11', type: 'multi_select' },
         'Copy': { id: 't12', type: 'select' },
         'Year Played': { id: 't13', type: 'relation', lookupTable: 'years' },
         'Total Episodes': { id: 't14', type: 'number' }
@@ -955,7 +955,7 @@ export function registerTier5Tests() {
     assert(hasOptionsJs, 'Runtime files must include options/options.js');
   });
 
-  suite.it('R5-T5-11: Chrome package dist/culture-tracker-v1.7.0-chrome.zip contains options/ files', () => {
+  suite.it('R5-T5-11: Chrome package dist/culture-tracker-v1.7.1-chrome.zip contains options/ files', () => {
     const version = getProjectVersion();
     const zipPath = path.join(DIST_DIR, `culture-tracker-v${version}-chrome.zip`);
     assert(fs.existsSync(zipPath), `Chrome zip package must exist at ${zipPath}`);
@@ -1000,7 +1000,7 @@ export function registerTier5Tests() {
     }
   });
 
-  suite.it('R5-T5-13: Safari package dist/culture-tracker-v1.7.0-safari.zip contains options/ files', () => {
+  suite.it('R5-T5-13: Safari package dist/culture-tracker-v1.7.1-safari.zip contains options/ files', () => {
     const version = getProjectVersion();
     const zipPath = path.join(DIST_DIR, `culture-tracker-v${version}-safari.zip`);
     assert(fs.existsSync(zipPath), `Safari zip package must exist at ${zipPath}`);

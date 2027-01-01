@@ -205,36 +205,161 @@ export function generateSchemaRecommendation(dbMetadata, mediaType = 'game') {
   const recommendedProps = {};
   const warnings = [];
 
-  // Dictionnaire de correspondances heuristiques courantes
-  const patterns = {
-    title: ['titre', 'title', 'nom', 'name', 'jeu', 'film', 'serie', 'série'],
-    platform: ['platform', 'plateforme', 'support', 'console', 'device'],
-    genres: ['genres', 'genre', 'tags', 'catégorie', 'categories', 'type'],
-    status: ['status', 'statut', 'état', 'etat', 'progress', 'avancement'],
-    rating: ['rating', 'note', 'score', 'avis', 'étoiles'],
-    releaseDate: ['release date', 'date de sortie', 'sortie', 'date', 'release'],
-    playerSupport: ['player support', 'joueurs', 'players', 'mode'],
-    copy: ['copy', 'format', 'support physique', 'version'],
-    year: ['year', 'année', 'annee', 'year watched', 'year played', 'vu en'],
-    totalEp: ['total episodes', 'episodes', 'épisodes', 'nb episodes']
-  };
+  // Types Notion en lecture seule (jamais écrits lors de la création de page)
+  const readOnlyTypes = new Set([
+    'formula',
+    'rollup',
+    'created_time',
+    'last_edited_time',
+    'created_by',
+    'last_edited_by',
+    'unique_id'
+  ]);
 
-  for (const [fieldName, aliases] of Object.entries(patterns)) {
-    for (const [propName, propDef] of Object.entries(detectedProps)) {
-      const normalizedPropName = normalizeKey(propName);
-      const isMatch = aliases.some(alias => normalizedPropName.includes(normalizeKey(alias)));
+  // Règles de scoring par champ : alias ordonnés par priorité + types attendus / exclus
+  const fieldRules = [
+    {
+      field: 'title',
+      aliases: ['title', 'titre', 'nom', 'name', 'jeu', 'film', 'serie', 'série'],
+      preferredTypes: ['title'],
+      penalizedTypes: { rich_text: -40, select: -40, multi_select: -40, number: -40, date: -40, relation: -40 }
+    },
+    {
+      field: 'totalEp',
+      aliases: ['total episodes', 'episodes', 'épisodes', 'nb episodes'],
+      preferredTypes: ['number']
+    },
+    {
+      field: 'playerSupport',
+      aliases: ['player support', 'joueurs', 'players', 'mode'],
+      preferredTypes: ['multi_select', 'select']
+    },
+    {
+      field: 'copy',
+      aliases: ['copy', 'support physique', 'format', 'version'],
+      preferredTypes: ['select', 'multi_select']
+    },
+    {
+      field: 'genres',
+      aliases: ['genres', 'genre', 'categories', 'catégorie', 'tags', 'type'],
+      preferredTypes: ['relation', 'multi_select'],
+      penalizedTypes: { select: -15 },
+      excludePatterns: [/^type$/]
+    },
+    {
+      field: 'platform',
+      aliases: ['game platform', 'platforms', 'platform', 'plateforme', 'console', 'device', 'support'],
+      preferredTypes: ['relation', 'multi_select', 'select'],
+      excludePatterns: [/player\s*support/]
+    },
+    {
+      field: 'status',
+      aliases: ['watch status', 'game status', 'status', 'statut', 'état', 'etat', 'progress', 'avancement'],
+      preferredTypes: ['select', 'status']
+    },
+    {
+      field: 'rating',
+      aliases: ['overall rating', 'rating', 'score', 'note', 'avis', 'étoiles'],
+      preferredTypes: ['select', 'number'],
+      penalizedTypes: { rich_text: -60 },
+      excludePatterns: [/^notes?$/]
+    },
+    {
+      field: 'releaseDate',
+      aliases: ['release date', 'date de sortie', 'sortie', 'release', 'date'],
+      preferredTypes: ['date'],
+      penalizedTypes: { number: -40, rich_text: -40 },
+      excludePatterns: [/viewed|watched|played|vu|visionn/]
+    },
+    {
+      field: 'year',
+      aliases: ['year watched', 'year played', 'year', 'année', 'annee', 'vu en'],
+      preferredTypes: ['relation', 'number']
+    }
+  ];
 
-      if (isMatch && !recommendedProps[fieldName]) {
-        recommendedProps[fieldName] = {
-          notionName: propName,
-          type: propDef.type,
-          optionsAvailable: propDef.options ? propDef.options.map(o => o.name) : undefined,
-          relationDatabaseId: propDef.relationDatabaseId
-        };
-        if (fieldName === 'genres' && propDef.type === 'select') {
-          warnings.push(`La colonne "${propName}" est de type "select" (un seul genre possible). Passez-la en "multi_select" ou "relation" pour stocker plusieurs genres.`);
+  // Pré-calcul unique des colonnes candidates (rapide même avec 500+ colonnes)
+  const candidates = [];
+  for (const [propName, propDef] of Object.entries(detectedProps)) {
+    if (!propDef || typeof propDef !== 'object') continue;
+    const type = String(propDef.type || '').toLowerCase();
+    if (readOnlyTypes.has(type)) continue;
+    candidates.push({
+      propName,
+      propDef,
+      type,
+      normName: normalizeKey(propName)
+    });
+  }
+
+  const usedColumns = new Set();
+
+  for (const rule of fieldRules) {
+    let best = null;
+    let bestScore = 0;
+
+    const normalizedAliases = rule.aliases.map(normalizeKey);
+
+    for (const cand of candidates) {
+      if (usedColumns.has(cand.propName)) continue;
+
+      let aliasScore = 0;
+      for (let i = 0; i < normalizedAliases.length; i++) {
+        const alias = normalizedAliases[i];
+        const priorityBonus = Math.max(0, 12 - i * 2);
+        let matchScore = 0;
+
+        if (cand.normName === alias) {
+          matchScore = 100 + priorityBonus;
+        } else if (
+          cand.normName.includes(alias) &&
+          new RegExp(`(^|[^a-z0-9])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(cand.normName)
+        ) {
+          matchScore = 50 + priorityBonus;
+        } else if (cand.normName.includes(alias)) {
+          matchScore = 20 + priorityBonus;
         }
-        break;
+
+        if (matchScore > aliasScore) {
+          aliasScore = matchScore;
+        }
+      }
+
+      if (aliasScore === 0) continue;
+
+      let score = aliasScore;
+
+      if (rule.preferredTypes && rule.preferredTypes.includes(cand.type)) {
+        score += 30;
+      }
+      if (rule.penalizedTypes && rule.penalizedTypes[cand.type] !== undefined) {
+        score += rule.penalizedTypes[cand.type];
+      }
+      if (rule.excludePatterns && rule.excludePatterns.some(re => re.test(cand.normName))) {
+        score -= 80;
+      }
+
+      // Sécurité absolue : une vraie colonne title l'emporte toujours pour le champ title
+      if (rule.field === 'title' && cand.type === 'title') {
+        score += 60;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = cand;
+      }
+    }
+
+    if (best && bestScore > 0) {
+      usedColumns.add(best.propName);
+      recommendedProps[rule.field] = {
+        notionName: best.propName,
+        type: best.propDef.type,
+        optionsAvailable: best.propDef.options ? best.propDef.options.map(o => o.name) : undefined,
+        relationDatabaseId: best.propDef.relationDatabaseId
+      };
+      if (rule.field === 'genres' && best.type === 'select') {
+        warnings.push(`La colonne "${best.propName}" est de type "select" (un seul genre possible). Passez-la en "multi_select" ou "relation" pour stocker plusieurs genres.`);
       }
     }
   }

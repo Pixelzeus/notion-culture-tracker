@@ -219,6 +219,63 @@ async function runTests() {
   assert(Array.isArray(gecko.data_collection_permissions?.required) && gecko.data_collection_permissions.required.includes('none'), 'manifest.json déclare data_collection_permissions.required: ["none"]');
   assert(typeof gecko.update_url === 'string' && gecko.update_url.startsWith('https://'), 'manifest.json déclare update_url HTTPS');
 
+  console.log('\n🧪 8. Tests régression generateSchemaRecommendation (ordre défavorable & read-only)');
+  const tvRec = generateSchemaRecommendation({
+    id: 'tv-db',
+    title: 'All TV Shows',
+    properties: {
+      'Type': { type: 'select', options: [{ name: '📺 TV show' }] },
+      'Date viewed': { type: 'date' },
+      'Notes': { type: 'rich_text' },
+      'Ep Status': { type: 'formula' },
+      'État': { type: 'status' },
+      'Genres': { type: 'relation', relationDatabaseId: 'g-db' },
+      'Release Date': { type: 'date' },
+      'Rating': { type: 'select', options: [{ name: '⭐⭐⭐⭐' }] },
+      'Watch Status': { type: 'select', options: [{ name: '🔵 To Watch' }] },
+      'Released Year': { type: 'number' },
+      'Year Watched': { type: 'relation', relationDatabaseId: 'y-db' },
+      'Total Episodes': { type: 'number' },
+      'Platforms': { type: 'relation', relationDatabaseId: 'p-db' },
+      'Title': { type: 'title' }
+    }
+  }, 'tv');
+  assert(tvRec.recommendedProperties.genres?.notionName === 'Genres', 'TV: Genres (relation) choisi avant Type (select)');
+  assert(tvRec.recommendedProperties.releaseDate?.notionName === 'Release Date', 'TV: Release Date choisi avant Date viewed');
+  assert(tvRec.recommendedProperties.rating?.notionName === 'Rating', 'TV: Rating (select) choisi avant Notes (rich_text)');
+  assert(tvRec.recommendedProperties.status?.notionName === 'Watch Status', 'TV: Watch Status choisi avant Ep Status (formula)');
+  assert(tvRec.recommendedProperties.year?.notionName === 'Year Watched', 'TV: Year Watched choisi avant Released Year');
+
+  const gameRec = generateSchemaRecommendation({
+    id: 'game-db',
+    title: 'TBP - All Games',
+    properties: {
+      'Player Support': { type: 'multi_select' },
+      'État': { type: 'status' },
+      'Notes': { type: 'rich_text' },
+      'Game Platform': { type: 'relation', relationDatabaseId: 'gp-db' },
+      'Game Status': { type: 'select' },
+      'Overall Rating': { type: 'select' },
+      'Copy': { type: 'select' },
+      'Genres': { type: 'relation', relationDatabaseId: 'gg-db' },
+      'Year Played': { type: 'relation', relationDatabaseId: 'y-db' },
+      'Release Date': { type: 'date' },
+      'Title': { type: 'title' }
+    }
+  }, 'game');
+  assert(gameRec.recommendedProperties.platform?.notionName === 'Game Platform', 'Game: Game Platform choisi avant Player Support');
+  assert(gameRec.recommendedProperties.playerSupport?.notionName === 'Player Support', 'Game: Player Support mappé sur playerSupport');
+  assert(gameRec.recommendedProperties.status?.notionName === 'Game Status', 'Game: Game Status choisi avant État');
+  assert(gameRec.recommendedProperties.rating?.notionName === 'Overall Rating', 'Game: Overall Rating choisi avant Notes');
+
+  const preset = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'presets', 'pixelzeus-template.json'), 'utf8'));
+  assert(preset.mediaTypes.movie.properties.rating.type === 'select', 'Preset: movie.rating en select');
+  assert(preset.mediaTypes.tv.properties.rating.type === 'select', 'Preset: tv.rating en select');
+  assert(preset.mediaTypes.game.properties.rating.type === 'select', 'Preset: game.rating en select');
+  assert(preset.mediaTypes.game.properties.playerSupport.type === 'multi_select', 'Preset: game.playerSupport en multi_select');
+  assert(preset.mediaTypes.game.properties.status.defaultValue === 'Want To Play', 'Preset: game.status défaut Want To Play');
+  assert(preset.mediaTypes.game.properties.copy.defaultValue === 'Digital Copy', 'Preset: game.copy défaut Digital Copy');
+
   console.log(`\n========================================`);
   console.log(`RÉSULTAT GLOBAL LOOKUP/ONBOARDING: ${passed} PASSÉS, ${failed} ÉCHECS`);
   if (failed > 0) process.exit(1);
