@@ -85,3 +85,42 @@ jobs:
             dist/culture-tracker-v*.xpi
             dist/SHA256SUMS.txt
             updates.json
+
+      - name: Commit signed updates.json to main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ ! -f "dist/culture-tracker-v${VERSION}-firefox-signed.xpi" ]; then
+            echo "No signed XPI produced — skipping updates.json commit to main."
+            exit 0
+          fi
+          cp updates.json /tmp/updates-signed.json
+          git checkout -- updates.json
+          git fetch origin main
+          git checkout -B main origin/main
+          node --input-type=module -e "
+            import fs from 'fs';
+            const src = JSON.parse(fs.readFileSync('/tmp/updates-signed.json', 'utf8'));
+            const dst = fs.existsSync('updates.json') ? JSON.parse(fs.readFileSync('updates.json', 'utf8')) : { addons: {} };
+            for (const [id, data] of Object.entries(src.addons || {})) {
+              dst.addons = dst.addons || {};
+              const cur = Array.isArray(dst.addons[id]?.updates) ? dst.addons[id].updates.filter(Boolean) : [];
+              for (const u of (data.updates || [])) {
+                const idx = cur.findIndex(x => x && x.version === u.version);
+                if (idx >= 0) cur[idx] = u;
+                else cur.push(u);
+              }
+              dst.addons[id] = { updates: cur };
+            }
+            fs.writeFileSync('updates.json', JSON.stringify(dst, null, 2) + '\n', 'utf8');
+          "
+          rm -f /tmp/updates-signed.json
+          if git diff --quiet updates.json; then
+            echo "updates.json already up to date on main."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates.json
+          git commit -m "chore(release): update updates.json for ${GITHUB_REF_NAME} [skip ci]"
+          git push origin main

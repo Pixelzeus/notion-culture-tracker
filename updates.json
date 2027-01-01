@@ -14,13 +14,13 @@
         },
         {
           "version": "1.7.0",
-          "update_link": "https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.7.0/culture-tracker-v1.7.0-firefox.xpi",
+          "update_link": "https://github.com/Pixelzeus/notion-culture-tracker/releases/download/v1.7.0/culture-tracker-v1.7.0-firefox-signed.xpi",
           "applications": {
             "gecko": {
               "strict_min_version": "109.0"
             }
           },
-          "update_hash": "sha256:ae19cfa08f5790dde4f22875edc91cd43e25b38d295a8b1100df4e55863949f9"
+          "update_hash": "sha256:49c6eab0c3692464e3093f7483d64d49dfe4d279b33a143f0c0884564032eb9c"
         }
       ]
     }
